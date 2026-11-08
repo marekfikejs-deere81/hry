@@ -14,7 +14,8 @@
 <style>
 /* Rozcestník: čtverečkovaný sešit, velké dlaždice her seskupené podle předmětu.
    Hry se načítají samy: každý .html soubor v repozitáři (kromě index.html) se zobrazí.
-   Předmět, popis a datum přidání hra nese ve značkách <meta name="hra:predmet">, <meta name="hra:popis"> a <meta name="hra:pridano"> (dd-mm-yyyy). */
+   Předmět, popis a datum přidání hra nese ve značkách <meta name="hra:predmet">, <meta name="hra:popis"> a <meta name="hra:pridano"> (yyyy.mm.dd).
+   V každém předmětu jsou hry seřazené od nejnovější po nejstarší. */
 :root{
   --paper:#F6F9FC; --grid:#DCE7F2; --ink:#1C2A3A; --muted:#5B6E82; --card:#FFFFFF;
   --c-mat:#2563B8; --c-mat-soft:#E3EDFA; --c-cj:#D23C3C; --c-cj-soft:#FBE7E7;
@@ -75,7 +76,7 @@ h2 i{width:14px;height:14px;border-radius:4px;display:inline-block;background:va
     <section style="--c:var(--c-mat);--cs:var(--c-mat-soft)">
       <h2><i></i>Matematika</h2>
       <div class="tiles">
-        <a class="tile" href="detektiv-car.html"><div class="ico">D</div><div><b>Detektiv čar</b><span>Křivé a lomené čáry, otevřené a uzavřené</span><small>Přidáno 23-10-2026</small></div></a>
+        <a class="tile" href="detektiv-car.html"><div class="ico">D</div><div><b>Detektiv čar</b><span>Křivé a lomené čáry, otevřené a uzavřené</span><small>Přidáno 2026.10.23</small></div></a>
       </div>
     </section>
   </div>
@@ -105,7 +106,7 @@ h2 i{width:14px;height:14px;border-radius:4px;display:inline-block;background:va
     const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
     document.getElementById('list').innerHTML=subjects.map(s=>{
       const k=COL[s.toLowerCase()]||'jine';
-      const tiles=groups[s].sort((a,b)=>a.title.localeCompare(b.title,'cs')).map(g=>
+      const tiles=groups[s].sort((a,b)=>(b.added||'').localeCompare(a.added||'')||a.title.localeCompare(b.title,'cs')).map(g=>
         `<a class="tile" href="${encodeURI(g.file)}"><div class="ico">${esc(g.title[0].toUpperCase())}</div><div><b>${esc(g.title)}</b>${g.desc?`<span>${esc(g.desc)}</span>`:''}${g.added?`<small>Přidáno ${esc(g.added)}</small>`:''}</div></a>`).join('');
       return `<section style="--c:var(--c-${k});--cs:var(--c-${k}-soft)"><h2><i></i>${esc(s)}</h2><div class="tiles">${tiles}</div></section>`;
     }).join('');
