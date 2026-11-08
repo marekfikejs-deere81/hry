@@ -12,7 +12,10 @@ Předmět a popis dlaždice určují značky v hlavičce hry:
 <title>Název hry</title>
 <meta name="hra:predmet" content="Matematika">
 <meta name="hra:popis" content="Krátký popis pod názvem">
+<meta name="hra:pridano" content="dd-mm-yyyy">
 ```
+
+`hra:pridano` = datum přidání hry ve formátu dd-mm-yyyy; rozcestník ho ukáže na dlaždici. **Povinné u každé nové hry.**
 
 Předměty s vlastní barvou: Matematika, Český jazyk, Prvouka, Angličtina. Jiný název se zobrazí šedě.
 
