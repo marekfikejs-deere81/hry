@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-title" content="Hry">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Cool Toys!</title>
+<meta name="hra:predmet" content="Angličtina">
+<meta name="hra:popis" content="doll, ball, kite, teddy, bike, scooter · It's a grey kite. · Vybarvi podle poslechu, najdi rozdíl.">
+<meta name="hra:pridano" content="2026.11.26">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<style>
+/* Čtverečkovaný sešit jako ostatní hry, oranžová jako Unit 3 v učebnici. Jeden úkol na obrazovce.
+   Herní obrazovka má pevnou výšku (100dvh); velikost dlaždic dopočítá JS, aby se vše vešlo na iPad i mobil na výšku i na šířku. */
+:root{
+  --paper:#F6F9FC; --grid:#DCE7F2; --ink:#1C2A3A; --muted:#5B6E82; --card:#FFFFFF; --line:#1C2A3A;
+  --acc:#E0661B; --acc-soft:#FDE9DA; --sel:#1E6FD0;
+  --ok:#1F8A4C; --ok-soft:#E3F4E8; --no:#9AA8B6; --no-soft:#EEF2F6; --star:#E8A317; --puck:#1C2A3A;
+  --f-display:"Fredoka",ui-rounded,system-ui,sans-serif;
+  --f-body:"Atkinson Hyperlegible",system-ui,-apple-system,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --paper:#16202B; --grid:#223142; --ink:#EAF1F8; --muted:#9AAEC2; --card:#1F2C3B; --line:#EAF1F8;
+  --acc:#FF9A4D; --acc-soft:#3E2A1A; --sel:#6EA8FF;
+  --ok:#4CD38A; --ok-soft:#173A28; --no:#6B7D90; --no-soft:#223142; --star:#FFC34D; --puck:#EAF1F8; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --paper:#16202B; --grid:#223142; --ink:#EAF1F8; --muted:#9AAEC2; --card:#1F2C3B; --line:#EAF1F8;
+  --acc:#FF9A4D; --acc-soft:#3E2A1A; --sel:#6EA8FF;
+  --ok:#4CD38A; --ok-soft:#173A28; --no:#6B7D90; --no-soft:#223142; --star:#FFC34D; --puck:#EAF1F8; color-scheme:dark}
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{
+  background-color:var(--paper);
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:28px 28px;
+  color:var(--ink); font-family:var(--f-body); font-size:20px;
+  overscroll-behavior:none;
+  -webkit-user-select:none; user-select:none; -webkit-touch-callout:none;
+  -webkit-tap-highlight-color:transparent; touch-action:manipulation;
+}
+button{font:inherit;color:inherit;cursor:pointer}
+.app{
+  display:flex; flex-direction:column; gap:12px;
+  padding-top:max(12px,env(safe-area-inset-top,0px)); padding-bottom:max(14px,env(safe-area-inset-bottom,0px));
+  padding-left:max(16px,env(safe-area-inset-left,0px)); padding-right:max(16px,env(safe-area-inset-right,0px));
+  max-width:1100px; margin:0 auto; min-height:100vh;
+}
+body.play .app{height:100vh; height:100dvh; min-height:0; overflow:hidden}
+h1{font-family:var(--f-display); font-weight:700; font-size:clamp(30px,5vw,46px); margin:0}
+.sub{color:var(--muted); margin:4px 0 0; font-size:clamp(17px,2.4vw,20px)}
+.back{color:var(--muted); text-decoration:none; font-size:18px; font-family:var(--f-display); font-weight:600}
+
+/* ---------- Menu ---------- */
+.tiles{display:grid; grid-template-columns:repeat(auto-fill,minmax(min(290px,100%),1fr)); gap:14px}
+.tile{display:flex; align-items:center; gap:14px; padding:14px; min-height:110px; text-align:left;
+  background:var(--card); border:3px solid var(--acc); border-radius:24px; transition:transform .08s}
+.tile:active{transform:scale(.97)}
+.tile .ico{flex:none; width:80px; height:80px; border-radius:18px; background:var(--acc-soft); display:flex; align-items:center; justify-content:center}
+.tile .ico svg{width:68px;height:68px}
+.tile b{display:block; font-family:var(--f-display); font-size:25px; font-weight:700}
+.tile span{display:block; color:var(--muted); font-size:17px; margin-top:2px}
+.tile .stars{font-size:22px; letter-spacing:2px; color:var(--star); margin-top:4px}
+.tile .stars span{display:inline;margin:0;font-size:inherit;color:var(--grid)}
+.tile.dict{border-style:dashed}
+
+/* ---------- Hlavička úlohy ---------- */
+.bar{display:flex; align-items:center; gap:10px; flex-wrap:wrap; flex:none}
+.iconbtn{width:52px;height:52px;border-radius:16px;border:3px solid var(--grid);background:var(--card);font-size:24px;display:flex;align-items:center;justify-content:center}
+.iconbtn.on{border-color:var(--acc);background:var(--acc-soft)}
+.lvl{font-family:var(--f-display); font-weight:600; font-size:19px; background:var(--acc-soft); color:var(--acc); padding:7px 14px; border-radius:999px}
+.progress{margin-left:auto; display:flex; align-items:center; gap:10px; font-family:var(--f-display); font-weight:600; font-size:20px}
+.pucks{display:flex; gap:5px}
+.puck{width:22px;height:22px;border-radius:50%;border:3px solid var(--muted)}
+.puck.cur{border-color:var(--ink); border-width:4px}
+.puck.goal{background:var(--puck);border-color:var(--puck)}
+.puck.save{border-style:dashed; border-color:var(--ok)}
+
+/* ---------- Zadání ---------- */
+.prompt{display:flex; align-items:center; justify-content:center; gap:14px; flex-wrap:wrap; flex:none}
+.speak{width:clamp(64px,14vh,100px);height:clamp(64px,14vh,100px);border-radius:50%;border:none;background:var(--acc);color:#fff;
+  display:flex;align-items:center;justify-content:center;box-shadow:0 6px 0 rgba(0,0,0,.18); flex:none}
+.speak:active{transform:translateY(3px);box-shadow:0 3px 0 rgba(0,0,0,.18)}
+.speak svg{width:52%;height:52%}
+.speak.talking{animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(1.06)}}
+@media (prefers-reduced-motion: reduce){.speak.talking{animation:none}}
+.instr{font-family:var(--f-display); font-weight:600; font-size:clamp(22px,3.4vw,32px); line-height:1.2}
+.big{font-family:var(--f-display); font-weight:700; font-size:clamp(34px,7vh,56px); background:var(--card);
+  border:4px solid var(--acc); border-radius:24px; padding:4px 26px; line-height:1.25}
+.col{display:flex; flex-direction:column; align-items:center; gap:6px; text-align:center}
+.col .instr{font-size:clamp(19px,3vw,24px); color:var(--muted)}
+
+/* Možnosti – velikost dlaždic dopočítá fit() */
+.opts{flex:1 1 0; min-height:0; display:grid; gap:12px; justify-content:center; align-content:center}
+.opt{aspect-ratio:1; background:var(--card); border:4px solid var(--grid); border-radius:24px; display:flex; align-items:center; justify-content:center; padding:6px; transition:transform .1s, opacity .2s}
+.opt svg{width:90%;height:90%}
+.opt:active{transform:scale(.96)}
+.opt.yes{border-color:var(--ok); background:var(--ok-soft)}
+.opt.no{border-color:var(--no); background:var(--no-soft); opacity:.45}
+.shake{animation:shake .35s}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+
+/* Vybarvi: pastelky dole */
+.palette{flex:none; display:flex; justify-content:center; gap:8px; flex-wrap:wrap}
+.cray{width:clamp(56px,11vh,84px); height:clamp(56px,11vh,84px); border-radius:18px; border:4px solid var(--grid); background:var(--card); padding:2px}
+.cray svg{width:100%;height:100%}
+.cray.sel{border-color:var(--sel); background:var(--acc-soft); transform:translateY(-4px)}
+.hint{flex:none; text-align:center; color:var(--muted); font-family:var(--f-display); font-weight:600; font-size:clamp(17px,2.4vw,21px); min-height:1.3em}
+
+/* Najdi rozdíl: dva obrázky */
+.diff{flex:1 1 0; min-height:0; display:flex; align-items:center; justify-content:center; gap:14px}
+.pic{background:var(--card); border:3px solid var(--grid); border-radius:22px; padding:8px; display:grid; gap:8px; position:relative}
+.pic .no1{position:absolute; top:-12px; left:-12px; width:30px; height:30px; border-radius:50%; background:var(--acc); color:#fff; font-family:var(--f-display); font-weight:700; font-size:18px; display:flex; align-items:center; justify-content:center}
+.pic .cell{aspect-ratio:1; border:3px solid transparent; border-radius:16px; background:none; padding:2px}
+.pic .cell svg{width:100%;height:100%}
+.pic .cell.yes{border-color:var(--ok); background:var(--ok-soft)}
+
+/* Zpětná vazba */
+.fb{position:fixed; left:0; right:0; bottom:0; display:flex; justify-content:center; padding:0 12px max(12px,env(safe-area-inset-bottom,0px)); pointer-events:none; z-index:5}
+.fb .card{pointer-events:auto; width:min(760px,100%); background:var(--card); border:4px solid var(--ok); border-radius:26px; padding:14px 18px;
+  display:flex; align-items:center; gap:14px; flex-wrap:wrap; box-shadow:0 10px 30px rgba(0,0,0,.2)}
+.fb .head{font-family:var(--f-display); font-weight:700; font-size:24px; color:var(--ok)}
+.fb .word{font-family:var(--f-display); font-weight:700; font-size:clamp(28px,4.6vw,44px); line-height:1.05}
+.fb .cs{color:var(--muted); font-size:18px}
+.fb .grow{flex:1; min-width:180px}
+.mini{width:60px;height:60px;border-radius:50%;border:none;background:var(--acc);color:#fff;display:flex;align-items:center;justify-content:center;flex:none}
+.mini svg{width:32px;height:32px}
+.next{font-family:var(--f-display); font-weight:700; font-size:26px; background:var(--ok); color:#fff; border:none; border-radius:20px; padding:14px 26px; box-shadow:0 5px 0 rgba(0,0,0,.18)}
+.next:active{transform:translateY(3px); box-shadow:0 2px 0 rgba(0,0,0,.18)}
+.next.alt{background:var(--card); color:var(--ink); border:3px solid var(--grid); box-shadow:none}
+@media (max-height:500px){.fb .card{padding:10px 14px} .fb .word{font-size:30px} .fb .head{font-size:20px} .fb .cs{font-size:16px}}
+
+/* ---------- Výsledek ---------- */
+.result{display:flex; flex-direction:column; align-items:center; gap:14px; text-align:center; padding:6px 0 20px}
+.result .title{font-family:var(--f-display); font-weight:700; font-size:clamp(36px,6vw,56px); margin:0}
+.result .stars{font-size:clamp(44px,9vh,64px); letter-spacing:6px; color:var(--star); line-height:1}
+.result .stars span{color:var(--grid)}
+.badge{font-family:var(--f-display); font-weight:600; font-size:22px; background:var(--acc-soft); color:var(--acc); padding:8px 20px; border-radius:999px}
+.break{background:var(--card); border:3px dashed var(--acc); border-radius:24px; padding:14px 18px; display:flex; align-items:center; gap:14px; max-width:640px; text-align:left}
+.break .t{font-family:var(--f-display); font-weight:700; font-size:clamp(24px,4vw,34px)}
+.break .c{color:var(--muted); font-size:18px}
+.row{display:flex; gap:12px; flex-wrap:wrap; justify-content:center}
+
+/* ---------- Slovníček ---------- */
+.dgrid{display:grid; grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); gap:12px}
+.dcard{background:var(--card); border:3px solid var(--grid); border-radius:22px; padding:8px 6px 12px; display:flex; flex-direction:column; align-items:center; gap:2px}
+.dcard svg{width:96px;height:96px}
+.dcard b{font-family:var(--f-display); font-size:26px; font-weight:700}
+.dcard span{color:var(--muted); font-size:16px}
+.dcard.hit{border-color:var(--acc); background:var(--acc-soft)}
+h2{font-family:var(--f-display); font-weight:600; font-size:24px; margin:6px 0 0}
+.phr{display:flex; gap:12px; flex-wrap:wrap}
+.phr button{font-family:var(--f-display); font-weight:600; font-size:24px; background:var(--card); border:3px solid var(--acc); border-radius:20px; padding:10px 18px}
+.warn{background:var(--card); border:3px solid var(--star); border-radius:18px; padding:12px 16px; font-size:18px}
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+<div class="fb" id="fb"></div>
+<script src="stats.js"></script>
+<script>
+'use strict';
+/* Záznam výsledků pro rodiče (stats.js). Chyba záznamu nikdy nezastaví hru. */
+const hs=(f,...a)=>{try{if(window.HS)window.HS[f](...a)}catch(e){}};
+
+/* ================= Barvy, hračky, školní věci ================= */
+const COLORS={
+  red:{hex:'#E53935',cs:'červená'}, orange:{hex:'#FB8C00',cs:'oranžová'}, yellow:{hex:'#FDD835',cs:'žlutá'},
+  green:{hex:'#43A047',cs:'zelená'}, blue:{hex:'#1E88E5',cs:'modrá'}, purple:{hex:'#8E24AA',cs:'fialová'},
+  pink:{hex:'#F48FB1',cs:'růžová'}, brown:{hex:'#8D6E63',cs:'hnědá'}, grey:{hex:'#9E9E9E',cs:'šedá'},
+  black:{hex:'#262626',cs:'černá'}, white:{hex:'#FFFFFF',cs:'bílá'}
+};
+const PAINT=['red','orange','yellow','green','blue','purple','pink','brown','grey','black'];   // barvy, které jdou poznat na obrázku
+const S='stroke="var(--line)" stroke-width="3" stroke-linejoin="round"';
+const D='#1C2A3A';
+/* rám kola/koloběžky: tmavý obrys + barva uvnitř, aby byla vidět i žlutá a šedá */
+const tube=(d,c)=>`<path d="${d}" fill="none" stroke="var(--line)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${c}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`;
+const TOYS={
+  doll:{cs:'panenka',def:'pink',
+    draw:c=>`<path d="M30 30 Q16 28 14 40 Q22 38 28 42 Z" fill="#8D5524" ${S}/><path d="M70 30 Q84 28 86 40 Q78 38 72 42 Z" fill="#8D5524" ${S}/>
+      <rect x="18" y="52" width="64" height="9" rx="4.5" fill="#F9D5B5" ${S}/>
+      <rect x="36" y="78" width="10" height="16" rx="4" fill="#F9D5B5" ${S}/><rect x="54" y="78" width="10" height="16" rx="4" fill="#F9D5B5" ${S}/>
+      <path d="M40 46 H60 L74 82 H26 Z" fill="${c}" ${S}/>
+      <circle cx="50" cy="31" r="17" fill="#F9D5B5" ${S}/><path d="M33 30 Q34 13 50 13 Q66 13 67 30 Q58 22 50 24 Q42 22 33 30 Z" fill="#8D5524" ${S}/>
+      <circle cx="44" cy="33" r="2.6" fill="${D}"/><circle cx="56" cy="33" r="2.6" fill="${D}"/><path d="M44 39 Q50 44 56 39" fill="none" stroke="${D}" stroke-width="2.5" stroke-linecap="round"/>`},
+  ball:{cs:'míč',def:'red',
+    draw:c=>`<circle cx="50" cy="50" r="40" fill="${c}" ${S}/>
+      <path d="M12 40 Q50 26 88 40 L90 56 Q50 42 10 56 Z" fill="#fff" ${S}/>
+      <path d="M30 41 l2 4 4 .5 -3 3 .8 4 -3.8 -2 -3.8 2 .8 -4 -3 -3 4 -.5 Z M52 36 l2 4 4 .5 -3 3 .8 4 -3.8 -2 -3.8 2 .8 -4 -3 -3 4 -.5 Z M72 40 l2 4 4 .5 -3 3 .8 4 -3.8 -2 -3.8 2 .8 -4 -3 -3 4 -.5 Z" fill="#FDD835" stroke="var(--line)" stroke-width="1.5"/>
+      <ellipse cx="34" cy="70" rx="7" ry="4" fill="#fff" fill-opacity=".45" transform="rotate(-30 34 70)"/>`},
+  kite:{cs:'drak (papírový)',def:'blue',
+    draw:c=>`<path d="M56 74 Q48 82 56 88 Q64 94 58 99" fill="none" stroke="var(--line)" stroke-width="2.5"/>
+      <path d="M50 81 l8 -4 v8 Z M50 81 l-8 -4 v8 Z" fill="${c}" stroke="var(--line)" stroke-width="2"/><path d="M58 92 l8 -4 v8 Z M58 92 l-8 -4 v8 Z" fill="${c}" stroke="var(--line)" stroke-width="2"/>
+      <path d="M56 4 L90 38 L56 74 L22 38 Z" fill="${c}" ${S}/>
+      <path d="M56 4 L56 38 L22 38 Z M56 38 L90 38 L56 74 Z" fill="#fff" fill-opacity=".3"/>
+      <path d="M56 4 L56 74 M22 38 H90" stroke="var(--line)" stroke-width="2.5"/>`},
+  teddy:{cs:'medvídek',def:'brown',
+    draw:c=>`<circle cx="30" cy="17" r="10" fill="${c}" ${S}/><circle cx="70" cy="17" r="10" fill="${c}" ${S}/>
+      <ellipse cx="18" cy="58" rx="9" ry="14" fill="${c}" ${S} transform="rotate(25 18 58)"/><ellipse cx="82" cy="58" rx="9" ry="14" fill="${c}" ${S} transform="rotate(-25 82 58)"/>
+      <ellipse cx="34" cy="88" rx="12" ry="9" fill="${c}" ${S}/><ellipse cx="66" cy="88" rx="12" ry="9" fill="${c}" ${S}/>
+      <ellipse cx="50" cy="66" rx="24" ry="25" fill="${c}" ${S}/><ellipse cx="50" cy="68" rx="13" ry="15" fill="#fff" fill-opacity=".45"/>
+      <circle cx="50" cy="32" r="22" fill="${c}" ${S}/><ellipse cx="50" cy="40" rx="10" ry="8" fill="#F5E6D3" ${S}/>
+      <circle cx="42" cy="28" r="3" fill="${D}"/><circle cx="58" cy="28" r="3" fill="${D}"/><ellipse cx="50" cy="37" rx="3.5" ry="2.5" fill="${D}"/>
+      <path d="M46 43 Q50 46 54 43" fill="none" stroke="${D}" stroke-width="2" stroke-linecap="round"/>`},
+  bike:{cs:'kolo',def:'green',
+    draw:c=>`<circle cx="24" cy="66" r="17" fill="none" stroke="var(--line)" stroke-width="5"/><circle cx="76" cy="66" r="17" fill="none" stroke="var(--line)" stroke-width="5"/>
+      <circle cx="24" cy="66" r="3" fill="var(--line)"/><circle cx="76" cy="66" r="3" fill="var(--line)"/>
+      ${tube('M24 66 L42 40 L68 40 L50 66 Z M42 40 L38 30 M50 66 L76 66 L68 40 L64 24',c)}
+      <path d="M31 29 H45" stroke="var(--line)" stroke-width="5" stroke-linecap="round"/><path d="M58 22 H72" stroke="var(--line)" stroke-width="5" stroke-linecap="round"/>
+      <circle cx="50" cy="66" r="5" fill="${c}" ${S}/>`},
+  scooter:{cs:'koloběžka',def:'purple',
+    draw:c=>`${tube('M30 12 L36 74 L80 74',c)}<path d="M20 12 H40" stroke="var(--line)" stroke-width="6" stroke-linecap="round"/>
+      <circle cx="34" cy="80" r="10" fill="#fff" stroke="var(--line)" stroke-width="4"/><circle cx="80" cy="80" r="10" fill="#fff" stroke="var(--line)" stroke-width="4"/>
+      <circle cx="34" cy="80" r="3" fill="var(--line)"/><circle cx="80" cy="80" r="3" fill="var(--line)"/>`}
+};
+const ITEMS={
+  pen:{cs:'pero',def:'blue',draw:c=>`<g transform="rotate(-40 50 50)"><polygon points="22,44 6,50 22,56" fill="#CFD8DC" ${S}/><circle cx="7" cy="50" r="2" fill="var(--line)"/><rect x="22" y="42" width="62" height="16" rx="8" fill="${c}" ${S}/><rect x="30" y="44" width="9" height="12" fill="#fff" fill-opacity=".45"/><rect x="56" y="33" width="26" height="6" rx="3" fill="${c}" ${S}/></g>`},
+  pencil:{cs:'tužka',def:'yellow',draw:c=>`<g transform="rotate(-40 50 50)"><polygon points="17,40 3,50 17,60" fill="#F2D2A9" ${S}/><polygon points="3,50 8,46.5 8,53.5" fill="${c}" stroke="var(--line)" stroke-width="1.5"/><rect x="17" y="40" width="55" height="20" fill="${c}" ${S}/><rect x="72" y="40" width="9" height="20" fill="#B0BEC5" ${S}/><rect x="81" y="40" width="11" height="20" rx="4" fill="#F8A5B5" ${S}/></g>`},
+  crayon:{cs:'pastelka (vosková)',def:'red',draw:c=>`<g transform="rotate(-40 50 50)"><path d="M18 39 L6 45 Q3 50 6 55 L18 61 Z" fill="${c}" ${S}/><rect x="18" y="35" width="68" height="30" rx="6" fill="${c}" ${S}/><rect x="30" y="35" width="44" height="30" fill="none" ${S}/><line x1="36" y1="50" x2="68" y2="50" stroke="var(--line)" stroke-width="2" stroke-linecap="round" opacity=".5"/><line x1="24" y1="35" x2="24" y2="65" ${S}/><line x1="80" y1="35" x2="80" y2="65" ${S}/></g>`},
+  ruler:{cs:'pravítko',def:'orange',draw:c=>{let t='';for(let i=0;i<=10;i++){const x=11+i*7.8;t+=`<line x1="${x}" y1="38" x2="${x}" y2="${38+(i%5===0?13:7)}" stroke="var(--line)" stroke-width="2.2"/>`}
+    return `<g transform="rotate(-30 50 50)"><rect x="5" y="38" width="90" height="25" rx="3" fill="${c}" ${S}/>${t}</g>`}},
+  'pencil case':{cs:'penál',def:'green',draw:c=>`<g transform="rotate(-18 34 30)"><rect x="26" y="14" width="9" height="26" fill="#FDD835" ${S}/><polygon points="26,14 30.5,5 35,14" fill="#F2D2A9" ${S}/></g><g transform="rotate(12 56 30)"><rect x="50" y="16" width="9" height="24" fill="#1E88E5" ${S}/><polygon points="50,16 54.5,7 59,16" fill="#F2D2A9" ${S}/></g><rect x="8" y="34" width="84" height="44" rx="20" fill="${c}" ${S}/><path d="M22 45 H78" stroke="var(--line)" stroke-width="3" stroke-dasharray="3 3"/><rect x="74" y="41" width="10" height="17" rx="3" fill="#CFD8DC" ${S}/>`},
+  book:{cs:'kniha',def:'red',draw:c=>`<rect x="25" y="16" width="58" height="74" rx="5" fill="#fff" ${S}/><rect x="18" y="11" width="58" height="75" rx="5" fill="${c}" ${S}/><rect x="18" y="11" width="12" height="75" rx="5" fill="#000" fill-opacity=".18"/><rect x="38" y="27" width="30" height="13" rx="3" fill="#fff" ${S}/>`},
+  schoolbag:{cs:'školní taška',def:'blue',draw:c=>`<path d="M38 27 V19 Q38 9 50 9 Q62 9 62 19 V27" fill="none" stroke="var(--line)" stroke-width="5"/><rect x="20" y="24" width="60" height="68" rx="16" fill="${c}" ${S}/><path d="M20 46 Q50 57 80 46" fill="none" ${S}/><rect x="32" y="59" width="36" height="24" rx="6" fill="#fff" fill-opacity=".4" ${S}/>`},
+  chair:{cs:'židle',def:'purple',draw:c=>`<line x1="32" y1="62" x2="27" y2="93" stroke="var(--line)" stroke-width="5" stroke-linecap="round"/><line x1="68" y1="62" x2="73" y2="93" stroke="var(--line)" stroke-width="5" stroke-linecap="round"/><rect x="30" y="7" width="40" height="46" rx="9" fill="${c}" ${S}/><rect x="23" y="52" width="54" height="13" rx="4" fill="${c}" ${S}/>`},
+  desk:{cs:'lavice (stůl)',def:'brown',draw:c=>`<rect x="12" y="44" width="7" height="44" rx="2" fill="var(--line)"/><rect x="81" y="44" width="7" height="44" rx="2" fill="var(--line)"/><rect x="45" y="44" width="40" height="17" rx="2" fill="${c}" ${S}/><line x1="58" y1="53" x2="72" y2="53" stroke="var(--line)" stroke-width="3" stroke-linecap="round"/><rect x="5" y="33" width="90" height="12" rx="3" fill="${c}" ${S}/>`},
+  picture:{cs:'obrázek',def:'brown',draw:c=>`<rect x="12" y="14" width="76" height="70" rx="4" fill="${c}" ${S}/><rect x="21" y="23" width="58" height="52" fill="#E3F2FD" ${S}/><circle cx="64" cy="38" r="8" fill="#FDD835" stroke="#1C2A3A" stroke-width="2"/><path d="M21 75 Q38 46 56 75 Z" fill="#66BB6A" stroke="#1C2A3A" stroke-width="2"/><path d="M44 75 Q61 54 79 75 Z" fill="#2E7D32" stroke="#1C2A3A" stroke-width="2"/>`}
+};
+const TOY=Object.keys(TOYS), SCH=Object.keys(ITEMS);
+const ALL=Object.assign({},TOYS,ITEMS);
+const svg=inner=>`<svg viewBox="0 0 100 100" aria-hidden="true">${inner}</svg>`;
+const art=w=>/^[aeiou]/i.test(w)?'an':'a';
+const hex=c=>COLORS[c].hex;
+function tok(k,color){color=color||ALL[k].def;
+  return {id:k+'|'+color,k,c:color,svg:svg(ALL[k].draw(hex(color))),word:k,cs:ALL[k].cs,say:k,that:`${art(k)} ${k}`}}
+function comboTok(k,color){const p=`${color} ${k}`;
+  return {id:k+'|'+color,k,c:color,svg:svg(ALL[k].draw(hex(color))),word:p,cs:`${COLORS[color].cs} – ${ALL[k].cs}`,say:`It's ${art(color)} ${p}.`,that:`${art(color)} ${p}`}}
+const blank=k=>svg(ALL[k].draw('#FFFFFF'));
+const crayon=c=>svg(ITEMS.crayon.draw(hex(c)));
+
+/* ================= Pomocné ================= */
+const rnd=n=>Math.floor(Math.random()*n);
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+const pick=(a,n,not=[])=>shuffle(a.filter(x=>!not.includes(x))).slice(0,n);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+/* ================= Výslovnost ================= */
+const canSpeak='speechSynthesis' in window;
+let voice=null, slow=store.get('aj-slow',false);
+function pickVoice(){
+  if(!canSpeak)return; const v=speechSynthesis.getVoices();
+  voice=v.find(x=>/en[-_]GB/i.test(x.lang)&&/Daniel|Kate|Serena|Arthur|Martha|Stephanie/i.test(x.name))
+     ||v.find(x=>/en[-_]GB/i.test(x.lang))||v.find(x=>/en[-_]US/i.test(x.lang)&&/Samantha|Nicky|Ava/i.test(x.name))
+     ||v.find(x=>/^en/i.test(x.lang))||null;
+}
+if(canSpeak){pickVoice();speechSynthesis.onvoiceschanged=pickVoice}
+let talkBtn=null;
+function say(parts){
+  if(!canSpeak)return; if(!voice)pickVoice();
+  speechSynthesis.cancel();
+  (Array.isArray(parts)?parts:[parts]).forEach((t,k,arr)=>{
+    const u=new SpeechSynthesisUtterance(t);
+    u.lang=voice?voice.lang:'en-GB'; if(voice)u.voice=voice;
+    u.rate=slow?0.62:0.85; u.pitch=1.05;
+    if(talkBtn){if(k===0)u.onstart=()=>talkBtn&&talkBtn.classList.add('talking');
+      if(k===arr.length-1)u.onend=u.onerror=()=>document.querySelectorAll('.talking').forEach(b=>b.classList.remove('talking'))}
+    speechSynthesis.speak(u);
+  });
+}
+let unlocked=false;
+document.addEventListener('pointerdown',()=>{if(unlocked||!canSpeak)return;unlocked=true;const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)},{capture:true});
+const SPK='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 8.5a5 5 0 0 1 0 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
+
+/* ================= Úrovně ================= */
+const BREAKS=[
+  ['Ride a bike! Count to ten.','Šlapej jako na kole (vleže nebo ve stoje), počítej do deseti.'],
+  ['Jump like a ball! Five times!','Skákej jako míč – 5×.'],
+  ['Fly like a kite!','Ruce nahoru a běhej na místě jako drak ve větru.'],
+  ['Ride a scooter! Five pushes!','Odraz se 5× jednou nohou jako na koloběžce.'],
+  ['Dance like a doll!','Zatancuj jako panenka.'],
+  ['Hug your teddy!','Obejmi medvídka (nebo polštář).'],
+  ['Touch something grey!','Dotkni se něčeho šedého.']
+];
+const LEVELS=[
+  {name:'Hračky',desc:'doll, ball, kite, teddy, bike, scooter',badge:'Pán hraček',icon:()=>tok('teddy').svg,
+   make(){return shuffle(TOY).map(k=>({kind:'pic',mode:'listen',instr:'Poslouchej a ťukni.',ans:tok(k),opts:shuffle([tok(k),...pick(TOY,2,[k]).map(x=>tok(x))])}))}},
+  {name:"It's a grey kite.",desc:'Barevné hračky – poslouchej celou větu',badge:'Barevný expert',icon:()=>tok('kite','grey').svg,
+   make(){return shuffle(TOY).map((k,i)=>{const c=i===0?'grey':pick(PAINT,1)[0];return {kind:'pic',mode:'listen',instr:'Poslouchej a ťukni.',ans:comboTok(k,c),opts:comboOpts(k,c,TOY)}})}},
+  {name:'Listen & Color!',desc:'Color the ball red. – vybarvi podle poslechu',badge:'Malíř',icon:()=>blank('ball'),
+   make(){return pick(TOY,6).map(k=>{const c=pick(PAINT,1)[0];return {kind:'color',k,c,toys:shuffle([k,...pick(TOY,2,[k])]),
+     cols:shuffle([c,...pick(PAINT,4,[c])]),say:`Color the ${k} ${c}.`,word:`${c} ${k}`,cs:`${COLORS[c].cs} – ${TOYS[k].cs}`}})}},
+  {name:'Najdi rozdíl',desc:'Co je na obrázku 2 jinak?',badge:'Detektiv',icon:()=>tok('scooter','yellow').svg,
+   make(){return Array.from({length:6},()=>{const ks=pick(TOY,4), cs=ks.map(()=>pick(PAINT,1)[0]);const d=rnd(4);
+     return {kind:'diff',ks,c1:cs,c2:cs.map((c,i)=>i===d?pick(PAINT,1,[c])[0]:c),d}})}},
+  {name:'Opakování',desc:'Hračky i školní věci: a red pencil…',badge:'Velký opakovač',icon:()=>tok('pencil case').svg,
+   make(){const pool=[...TOY,...SCH];const ks=[...pick(SCH,3),...pick(TOY,3)];
+     return shuffle(ks).map(k=>{const c=pick(PAINT,1)[0];return {kind:'pic',mode:'listen',instr:'Poslouchej a ťukni.',ans:comboTok(k,c),opts:comboOpts(k,c,pool)}})}},
+  {name:'Přečti větu',desc:"Přečti It's a blue bike. a najdi obrázek",badge:'Čtenář',icon:()=>tok('bike','blue').svg,
+   make(){return pick(TOY,6).map(k=>{const c=pick(PAINT,1)[0];return {kind:'pic',mode:'read',instr:'Přečti a ťukni.',ans:comboTok(k,c),opts:comboOpts(k,c,TOY)}})}}
+];
+/* 4 možnosti: správná, stejná věc jiná barva, jiná věc stejná barva, jiná věc jiná barva */
+function comboOpts(k,c,pool){
+  const o=[comboTok(k,c),comboTok(k,pick(PAINT,1,[c])[0]),comboTok(pick(pool,1,[k])[0],c)];
+  while(o.length<4){const x=pick(pool,1,[k])[0],cc=pick(PAINT,1)[0];if(!o.some(t=>t.id===x+'|'+cc))o.push(comboTok(x,cc))}
+  return shuffle(o);
+}
+
+/* ================= Obrazovky ================= */
+const app=document.getElementById('app'), fb=document.getElementById('fb');
+const best=store.get('aj-cooltoys-best',{});
+const starsHtml=n=>[0,1,2].map(i=>i<n?'★':'<span>★</span>').join('');
+function setPlay(on){document.body.classList.toggle('play',on); window.scrollTo(0,0)}
+
+function menu(){
+  if(canSpeak)speechSynthesis.cancel(); fb.innerHTML=''; setPlay(false);
+  app.innerHTML=`
+  <a class="back" href="./">← Všechny hry</a>
+  <header><h1>Cool Toys! 🪁</h1><p class="sub">Vyber úroveň. Jedna úroveň = 6 úkolů.</p></header>
+  ${canSpeak?'':'<div class="warn">Tenhle prohlížeč neumí mluvit. Otevři hru v Safari na iPadu.</div>'}
+  <div class="tiles">
+    <button class="tile dict" data-go="dict"><div class="ico">${tok('ball').svg}</div>
+      <div><b>Poslechni si</b><span>Ťukni na obrázek a uslyšíš slovo</span></div></button>
+    ${LEVELS.map((L,i)=>`<button class="tile" data-go="${i}"><div class="ico">${L.icon()}</div>
+      <div><b>${i+1}. ${esc(L.name)}</b><span>${esc(L.desc)}</span><div class="stars">${starsHtml(best[i]||0)}</div></div></button>`).join('')}
+  </div>`;
+  app.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>b.dataset.go==='dict'?dict():startLevel(+b.dataset.go));
+}
+
+function dict(){
+  setPlay(false);
+  const card=t=>`<button class="dcard" data-say="${esc(t.say)}">${t.svg}<b>${esc(t.word)}</b><span>${esc(t.cs)}</span></button>`;
+  const colCard=c=>`<button class="dcard" data-say="${c}">${crayon(c)}<b>${c}</b><span>${COLORS[c].cs}</span></button>`;
+  app.innerHTML=`
+  <div class="bar"><button class="iconbtn" id="home" aria-label="Zpět">✕</button><span class="lvl">Poslechni si</span>
+    <button class="iconbtn ${slow?'on':''}" id="slow" aria-label="Pomalu" style="margin-left:auto">🐢</button></div>
+  <h2>Cool Toys!</h2><div class="dgrid">${TOY.map(k=>card(tok(k))).join('')}</div>
+  <h2>Barvy</h2><div class="dgrid">${PAINT.concat('white').map(colCard).join('')}</div>
+  <h2>Věty</h2><div class="phr">${["It's a grey kite.","It's a red ball.","Color the teddy brown.","Color the bike green.","A ruler, please.","Thank you."]
+    .map(p=>`<button data-say="${esc(p)}">${esc(p)}</button>`).join('')}</div>`;
+  document.getElementById('home').onclick=menu; bindSlow();
+  app.querySelectorAll('[data-say]').forEach(b=>b.onclick=()=>{app.querySelectorAll('.hit').forEach(x=>x.classList.remove('hit'));b.classList.add('hit');say(b.dataset.say)});
+}
+function bindSlow(){const s=document.getElementById('slow');if(s)s.onclick=()=>{slow=!slow;store.set('aj-slow',slow);s.classList.toggle('on',slow)}}
+
+/* Největší čtvercová dlaždice pro n položek v ploše W×H (vrací velikost a počet sloupců). */
+function bestGrid(n,W,H,g,max){let bs=0,bc=n;
+  for(let c=1;c<=n;c++){const r=Math.ceil(n/c);const s=Math.min((W-(c-1)*g)/c,(H-(r-1)*g)/r,max);if(s>bs+0.5){bs=s;bc=c}}
+  return {s:Math.max(48,Math.floor(bs)),c:bc}}
+function fit(){
+  const box=app.querySelector('.opts'); if(box){const r=bestGrid(box.children.length,box.clientWidth,box.clientHeight,12,230);box.style.gridTemplateColumns=`repeat(${r.c},${r.s}px)`}
+  const dz=app.querySelector('.diff'); if(dz){
+    const W=dz.clientWidth, H=dz.clientHeight, pad=2*8+6, g=8, gp=14; let best={s:0};
+    for(const pc of [1,2,4]){const pr=4/pc;
+      for(const dir of ['row','column']){
+        const s=dir==='row'?Math.min((W-gp-2*pad-2*(pc-1)*g)/(2*pc),(H-pad-(pr-1)*g)/pr)
+                            :Math.min((W-pad-(pc-1)*g)/pc,(H-gp-2*pad-2*(pr-1)*g)/(2*pr));
+        if(s>best.s)best={s,pc,dir}}}
+    const s=Math.max(40,Math.floor(Math.min(best.s,170)));
+    dz.style.flexDirection=best.dir;
+    dz.querySelectorAll('.pic').forEach(p=>p.style.gridTemplateColumns=`repeat(${best.pc},${s}px)`)}
+}
+addEventListener('resize',fit); addEventListener('orientationchange',()=>setTimeout(fit,250));
+
+const G={lv:0,tasks:[],i:0,res:[],first:true,done:false,logged:false};
+function startLevel(n){G.lv=n;G.tasks=LEVELS[n].make();G.i=0;G.res=[];hs('start',`${n+1}. ${LEVELS[n].name}`);task()}
+const N=()=>G.tasks.length;
+
+function head(){
+  const L=LEVELS[G.lv];
+  return `<div class="bar"><button class="iconbtn" id="home" aria-label="Menu">✕</button>
+    <span class="lvl">${G.lv+1}. ${esc(L.name)}</span>
+    <button class="iconbtn ${slow?'on':''}" id="slow" aria-label="Pomalu">🐢</button>
+    <div class="progress"><span>${G.i+1} z ${N()}</span><div class="pucks">${G.tasks.map((_,k)=>`<i class="puck ${G.res[k]||''} ${k===G.i?'cur':''}"></i>`).join('')}</div></div></div>`;
+}
+function bindHead(){document.getElementById('home').onclick=menu; bindSlow()}
+function speakBtn(text){const spk=document.getElementById('spk');if(!spk){talkBtn=null;return}talkBtn=spk;spk.onclick=()=>say(text);setTimeout(()=>say(text),350)}
+function log(item,ok){if(G.logged)return;G.logged=true;hs('task',LEVELS[G.lv].name,item,ok?2:1)}
+function markPuck(){G.res[G.i]=G.first?'goal':'save';const p=app.querySelectorAll('.bar .puck')[G.i];if(p)p.className='puck '+G.res[G.i]}
+
+function task(){
+  const t=G.tasks[G.i]; G.first=true; G.done=false; G.logged=false; fb.innerHTML=''; setPlay(true);
+  if(t.kind==='color')return colorTask(t);
+  if(t.kind==='diff')return diffTask(t);
+  const prompt=t.mode==='listen'
+    ?`<button class="speak" id="spk" aria-label="Přehrát">${SPK}</button><div class="instr">${esc(t.instr)}</div>`
+    :`<div class="col"><div class="instr">${esc(t.instr)}</div><div class="big">${esc(t.ans.say)}</div></div>`;
+  app.innerHTML=`${head()}<div class="prompt">${prompt}</div>
+  <div class="opts">${t.opts.map((o,k)=>`<button class="opt" data-k="${k}" aria-label="Možnost ${k+1}">${o.svg}</button>`).join('')}</div>`;
+  bindHead(); speakBtn(t.ans.say);
+  app.querySelectorAll('.opt').forEach(b=>b.onclick=()=>choose(t,b));
+  fit();
+}
+
+const PRAISE=['Great!','Well done!','Super!','Yes!','Good job!','Excellent!','Cool!'];
+const PRAISE_CS=['GÓL!','Trefa!','Super!','Výborně!','Přesně tak!','Paráda!','Cool!'];
+function choose(t,b){
+  if(G.done||b.classList.contains('no'))return;
+  const o=t.opts[+b.dataset.k], ok=o.id===t.ans.id;
+  log(`${t.ans.word} (${t.ans.cs})${ok?'':` – ťukl na: ${o.word}`}`,ok);
+  if(ok){
+    G.done=true; b.classList.add('yes'); markPuck();
+    const p=rnd(PRAISE.length); say([PRAISE[p],t.ans.say]);
+    showFb(t.ans.word,t.ans.cs,t.ans.say,p);
+  }else{
+    G.first=false; b.classList.add('no','shake');
+    say(t.mode==='listen'?[`That's ${o.that}.`,'Listen!',t.ans.say]:[`That's ${o.that}.`,'Try again!']);
+  }
+}
+function showFb(word,cs,sayTxt,p,headTxt){
+  const last=G.i===N()-1;
+  fb.innerHTML=`<div class="card">
+    <button class="mini" id="again" aria-label="Znovu">${SPK}</button>
+    <div class="grow"><div class="head">${esc(headTxt||(G.first?PRAISE_CS[p]+' 🏒':'Dobře, máš to! 👍'))}</div><div class="word">${esc(word)}</div>
+      <div class="cs">${esc(cs)} · Řekni to nahlas!</div></div>
+    <button class="next" id="next">${last?'Konec ➜':'Dál ➜'}</button></div>`;
+  document.getElementById('again').onclick=()=>say(sayTxt);
+  document.getElementById('next').onclick=()=>{if(last)result();else{G.i++;task()}};
+}
+
+/* ----- Listen & Color: vyber pastelku, pak ťukni na hračku ----- */
+function colorTask(t){
+  let sel=null;
+  app.innerHTML=`${head()}<div class="prompt"><button class="speak" id="spk" aria-label="Přehrát">${SPK}</button><div class="instr">Poslouchej a vybarvi.</div></div>
+  <div class="opts">${t.toys.map(k=>`<button class="opt" data-k="${k}" aria-label="${k}">${blank(k)}</button>`).join('')}</div>
+  <div class="hint" id="hint">1. Vyber pastelku.</div>
+  <div class="palette">${t.cols.map(c=>`<button class="cray" data-c="${c}" aria-label="Pastelka">${crayon(c)}</button>`).join('')}</div>`;
+  bindHead(); speakBtn(t.say);
+  const hint=document.getElementById('hint');
+  app.querySelectorAll('.cray').forEach(b=>b.onclick=()=>{if(G.done)return;sel=b.dataset.c;
+    app.querySelectorAll('.cray').forEach(x=>x.classList.toggle('sel',x===b));hint.textContent='2. Ťukni na hračku.'});
+  app.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{
+    if(G.done)return;
+    if(!sel){const p=app.querySelector('.palette');p.classList.remove('shake');void p.offsetWidth;p.classList.add('shake');return}
+    const k=b.dataset.k, ok=k===t.k&&sel===t.c;
+    b.innerHTML=svg(ALL[k].draw(hex(sel)));
+    log(`${t.say}${ok?'':` – vybarvil: ${sel} ${k}`}`,ok);
+    if(ok){G.done=true;b.classList.add('yes');markPuck();const p=rnd(PRAISE.length);
+      say([PRAISE[p],`It's ${art(t.c)} ${t.c} ${t.k}.`]);showFb(t.word,t.cs,t.say,p);}
+    else{G.first=false;b.classList.add('shake');
+      say([`That's ${art(sel)} ${sel} ${k}.`,'Listen!',t.say]);
+      setTimeout(()=>{b.innerHTML=blank(k);b.classList.remove('shake')},1300);}
+  });
+  fit();
+}
+
+/* ----- Najdi rozdíl: na obrázku 2 má jedna hračka jinou barvu ----- */
+function diffTask(t){
+  const pic=(n,cs)=>`<div class="pic"><span class="no1">${n}</span>${t.ks.map((k,i)=>`<button class="cell" data-i="${i}" aria-label="${k}">${svg(ALL[k].draw(hex(cs[i])))}</button>`).join('')}</div>`;
+  app.innerHTML=`${head()}<div class="prompt"><div class="instr">Najdi rozdíl. Ťukni na něj.</div></div>
+  <div class="diff">${pic(1,t.c1)}${pic(2,t.c2)}</div>`;
+  bindHead(); talkBtn=null;
+  const k=t.ks[t.d], a=t.c1[t.d], b2=t.c2[t.d];
+  const sayTxt=[`In picture one, it's ${art(a)} ${a} ${k}.`,`In picture two, it's ${art(b2)} ${b2} ${k}.`];
+  app.querySelectorAll('.cell').forEach(c=>c.onclick=()=>{
+    if(G.done)return; const i=+c.dataset.i;
+    log(`${a} ${k} → ${b2} ${k}${i===t.d?'':` – ťukl na: ${t.ks[i]}`}`,i===t.d);
+    if(i===t.d){G.done=true;app.querySelectorAll(`.cell[data-i="${i}"]`).forEach(x=>x.classList.add('yes'));markPuck();
+      const p=rnd(PRAISE.length);say([PRAISE[p],...sayTxt]);
+      showFb(`${a} ${k} → ${b2} ${k}`,`${COLORS[a].cs} → ${COLORS[b2].cs} – ${TOYS[k].cs}`,sayTxt,p);}
+    else{G.first=false;c.classList.remove('shake');void c.offsetWidth;c.classList.add('shake');
+      say([`It's the same. ${art(t.c1[i])} ${t.c1[i]} ${t.ks[i]}.`,'Look again!']);}
+  });
+  fit();
+}
+
+function result(){
+  fb.innerHTML=''; setPlay(false); const L=LEVELS[G.lv];
+  const goals=G.res.filter(r=>r==='goal').length, n=N();
+  hs('end',goals,n);
+  const stars=goals>=n-1?3:goals>=Math.ceil(n/2)?2:1;
+  if((best[G.lv]||0)<stars){best[G.lv]=stars;store.set('aj-cooltoys-best',best)}
+  const br=BREAKS[rnd(BREAKS.length)];
+  const lastLv=G.lv===LEVELS.length-1;
+  app.innerHTML=`
+  <div class="result">
+    <p class="title">Hotovo! 🎉</p>
+    <div class="pucks">${G.res.map(r=>`<i class="puck ${r}"></i>`).join('')}</div>
+    <div style="font-family:var(--f-display);font-weight:600;font-size:26px">${goals} ${goals===1?'gól':goals>=2&&goals<=4?'góly':'gólů'} z ${n}</div>
+    <div class="stars">${starsHtml(stars)}</div>
+    <div class="badge">Odznak: ${esc(L.badge)}</div>
+    <div class="break"><button class="mini" id="brk" aria-label="Přehrát">${SPK}</button>
+      <div><div class="c">Pohybová pauza:</div><div class="t">${esc(br[0])}</div><div class="c">${esc(br[1])}</div></div></div>
+    <div class="row">
+      ${lastLv?'':`<button class="next" id="nx">Další úroveň ➜</button>`}
+      <button class="next alt" id="re">Hrát znovu</button>
+      <button class="next alt" id="mn">Menu</button>
+    </div>
+  </div>`;
+  talkBtn=null;
+  setTimeout(()=>say(['Well done!',br[0]]),300);
+  document.getElementById('brk').onclick=()=>say(br[0]);
+  const nx=document.getElementById('nx'); if(nx)nx.onclick=()=>startLevel(G.lv+1);
+  document.getElementById('re').onclick=()=>startLevel(G.lv);
+  document.getElementById('mn').onclick=menu;
+}
+
+menu();
+</script>
+</body>
+</html>
