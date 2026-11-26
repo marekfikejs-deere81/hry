@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-title" content="Hry">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Tvary a tělesa</title>
+<meta name="hra:predmet" content="Matematika">
+<meta name="hra:popis" content="Krychle, kvádr, koule, válec, kužel, jehlan, rovinné útvary a stavby z krychlí">
+<meta name="hra:pridano" content="2026.11.26">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<style>
+/* Tvary a tělesa – 5 částí po 6 úlohách (hokejové třetiny):
+   1. třetina = rovinné útvary, 2. třetina = tělesa, 3. třetina = věci kolem nás, Prodloužení = vlastnosti těles (logika),
+   Nájezdy = stavby z krychlí, kolik kostek (podle učebnice str. 66 „Stavíme stavby z krychlí“).
+   Layout jako Detektiv čar: na šířku obrázek vlevo a volby vpravo, na výšku pod sebou. Schované hrany čárkovaně jako v učebnici. */
+:root{
+  --paper:#F6F9FC; --grid:#DCE7F2; --ink:#1C2A3A; --muted:#5B6E82;
+  --accent:#2563B8; --accent-soft:#E3EDFA; --bad:#D23C3C;
+  --state:#3E4C5E; --state-soft:#E9EEF4;
+  --ok:#1F8A4C; --ok-soft:#E3F4E8; --star:#E8A317; --card:#FFFFFF; --puck:#1C2A3A;
+  --f-display:"Fredoka","Baloo 2",ui-rounded,system-ui,sans-serif;
+  --f-body:"Atkinson Hyperlegible",system-ui,-apple-system,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root{
+  --paper:#16202B; --grid:#223142; --ink:#EAF1F8; --muted:#9AAEC2;
+  --accent:#6EA8FF; --accent-soft:#1D3150; --bad:#FF7A7A;
+  --state:#C9D5E2; --state-soft:#26364A; --ok:#4CD38A; --ok-soft:#173A28; --star:#FFC34D; --card:#1C2836; --puck:#EAF1F8; color-scheme:dark}}
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{
+  margin:0; background-color:var(--paper);
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:28px 28px;
+  color:var(--ink); font-family:var(--f-body); font-size:20px;
+  overscroll-behavior:none;
+  -webkit-user-select:none; user-select:none; -webkit-touch-callout:none;
+  -webkit-tap-highlight-color:transparent; touch-action:manipulation;
+}
+.app{
+  min-height:100%; height:100%; display:flex; flex-direction:column; gap:12px;
+  padding-block:12px; overflow-y:auto;
+  padding-left:max(14px,env(safe-area-inset-left,0px)); padding-right:max(14px,env(safe-area-inset-right,0px));
+  max-width:1180px; margin:0 auto;
+}
+header{display:flex; align-items:center; gap:12px; flex-wrap:wrap}
+h1{font-family:var(--f-display); font-weight:700; font-size:clamp(22px,3.2vw,34px); margin:0}
+.level{font-family:var(--f-display); font-weight:600; font-size:18px; background:var(--state-soft); color:var(--state); padding:6px 14px; border-radius:999px}
+.score{margin-left:auto; display:flex; align-items:center; gap:14px; font-family:var(--f-display); font-weight:600; font-size:22px}
+.count{font-variant-numeric:tabular-nums; white-space:nowrap}
+.pucks{display:flex; gap:6px}
+.puck{width:22px;height:22px;border-radius:50%;border:2.5px solid var(--muted)}
+.puck.cur{border-color:var(--ink); border-width:3.5px}
+.puck.goal{background:var(--puck);border-color:var(--puck)}
+.puck.miss{border-style:dashed; opacity:.6}
+.icon-btn{min-width:52px;height:52px;border-radius:14px;border:2px solid var(--grid);background:var(--card);color:var(--ink);font-size:22px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+
+main{flex:1; min-height:0; display:grid; gap:14px; grid-template-columns:1fr; grid-template-rows:minmax(170px,1fr) auto}
+@media (orientation:landscape) and (min-width:700px){ main{grid-template-columns:minmax(0,1fr) minmax(330px,1fr); grid-template-rows:minmax(0,1fr)} }
+
+.stage{position:relative; min-height:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+  background:var(--card); border:2px solid var(--grid); border-radius:22px; padding:8px; color:var(--ink)}
+.stage svg{flex:1; width:100%; min-height:0; max-height:100%}
+.caption{font-family:var(--f-display); font-weight:600; font-size:clamp(22px,3vw,30px); margin:0 0 4px}
+
+.panel{display:flex; flex-direction:column; justify-content:center; gap:12px; min-width:0}
+.qrow{display:flex; align-items:center; gap:10px}
+.q{font-family:var(--f-display); font-weight:600; font-size:clamp(26px,3.6vw,38px); margin:0; line-height:1.15}
+.talk{flex:none; width:52px; height:52px; border-radius:50%; border:2px solid var(--grid); background:var(--card); color:var(--accent); cursor:pointer; padding:12px}
+.talk svg{width:100%;height:100%}
+.choices{display:grid; grid-template-columns:1fr 1fr; gap:12px}
+.choice{
+  min-height:110px; border-radius:22px; border:3px solid var(--accent); cursor:pointer;
+  background:var(--accent-soft); color:var(--ink);
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; padding:8px;
+  font-family:var(--f-display); font-weight:700; font-size:clamp(24px,3vw,32px); letter-spacing:.5px;
+  transition:transform .08s ease;
+}
+.choice .mi{width:64px; height:64px; color:var(--ink)}
+.choice.num{font-size:44px}
+.choice:active{transform:scale(.96)}
+.choice:focus-visible{outline:4px solid var(--ink); outline-offset:3px}
+.choice.done{opacity:.3; pointer-events:none}
+.choice.right{box-shadow:0 0 0 5px var(--ok); border-color:var(--ok); background:var(--ok-soft)}
+.shake{animation:shake .4s}
+@keyframes shake{20%,60%{transform:translateX(-10px)}40%,80%{transform:translateX(10px)}}
+.feedback{min-height:56px; font-size:22px; font-weight:700; display:flex; align-items:center; line-height:1.3}
+.feedback.good{color:var(--ok)} .feedback.hint{color:var(--bad)}
+
+.overlay{position:fixed; inset:0; display:flex; padding:16px; background:color-mix(in srgb,var(--paper) 86%,transparent); z-index:20; overflow:auto}
+.card{background:var(--card); border:2px solid var(--grid); border-radius:26px; padding:26px 24px; max-width:600px; width:100%; text-align:center; display:flex; flex-direction:column; gap:14px; margin:auto}
+.card h2{font-family:var(--f-display); font-size:clamp(30px,4.2vw,44px); margin:0}
+.card p{margin:0; font-size:22px; line-height:1.45; color:var(--muted)}
+.gallery{display:grid; grid-template-columns:repeat(3,1fr); gap:8px}
+.gallery div{background:var(--state-soft); border-radius:14px; padding:6px 4px; font-family:var(--f-display); font-weight:600; font-size:18px}
+.gallery svg{width:100%; height:70px; display:block; color:var(--ink)}
+.big{min-height:72px; border-radius:20px; border:none; background:var(--accent); color:var(--card); font-family:var(--f-display); font-weight:700; font-size:26px; cursor:pointer; padding:0 18px; display:flex; align-items:center; justify-content:center; text-decoration:none}
+.big.alt{background:var(--state-soft); color:var(--state); font-size:21px; min-height:58px}
+.big:active{transform:scale(.97)}
+.big:focus-visible{outline:4px solid var(--ink); outline-offset:3px}
+.levels{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+.levels .big{flex-direction:column; line-height:1.2; padding:8px}
+.levels .big small{font-family:var(--f-body); font-size:16px; font-weight:400}
+.badge-card{display:flex; align-items:center; gap:16px; background:var(--state-soft); border-radius:18px; padding:14px 18px; text-align:left}
+.badge-ico{flex:none; width:64px; height:64px}
+.badge-card b{display:block; font-family:var(--f-display); font-size:26px}
+.badge-card span{font-size:19px; color:var(--muted)}
+.goalsline{font-family:var(--f-display); font-size:30px; font-weight:700}
+.move{background:var(--ok-soft); color:var(--ok); border-radius:16px; padding:14px; font-weight:700; font-size:22px}
+.noscript{position:fixed;inset:0;z-index:99;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--paper);text-align:center;font-size:22px;line-height:1.5}
+.noscript div{max-width:560px;background:var(--card);border:2px solid var(--grid);border-radius:24px;padding:28px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important; transition:none!important}}
+@media (max-width:560px){.pucks{display:none}.choice{min-height:96px}.choice .mi{width:52px;height:52px}.gallery div{font-size:16px}.levels{grid-template-columns:1fr}}
+@media (max-width:420px) and (orientation:portrait){
+  header{gap:8px} header h1{font-size:20px} .icon-btn{min-width:44px;height:44px} .score{font-size:18px}
+  main{grid-template-rows:minmax(140px,1fr) auto} .choice{min-height:84px} .choice .mi{width:44px;height:44px}
+  .q{font-size:24px} .feedback{min-height:48px;font-size:19px} .caption{font-size:20px} .panel{gap:8px}
+}
+@media (max-height:500px){
+  .app{gap:8px; padding-block:8px}
+  header h1{font-size:22px} .icon-btn{min-width:44px;height:44px}
+  .choice{min-height:72px; flex-direction:row; gap:8px; font-size:22px} .choice .mi{width:44px;height:44px} .choice.num{font-size:34px}
+  .q{font-size:24px} .talk{width:44px;height:44px;padding:9px}
+  .feedback{min-height:44px; font-size:18px} .panel{gap:8px} .caption{font-size:20px}
+  .choices{gap:8px}
+}
+</style>
+</head>
+<body>
+<div class="noscript" id="nojs"><div><h2 style="font-family:var(--f-display);margin:0 0 12px">Tvary a tělesa</h2>Tento náhled neumí spustit hru.<br><b>Otevři ji přes odkaz v Safari.</b></div></div>
+
+<div class="app">
+  <header>
+    <a class="icon-btn" href="index.html" aria-label="Zpět na hry">⌂</a>
+    <h1>Tvary a tělesa</h1>
+    <span class="level" id="levelTag">1. třetina</span>
+    <div class="score">
+      <span class="count" id="count">1 z 6</span>
+      <div class="pucks" id="pucks" aria-hidden="true"></div>
+      <span class="count" id="goals">Góly: 0</span>
+    </div>
+    <button class="icon-btn" id="sound" aria-label="Zvuk">🔈</button>
+  </header>
+  <main>
+    <div class="stage">
+      <p class="caption" id="caption" hidden></p>
+      <svg id="fig" viewBox="0 0 300 300" role="img" aria-label="Obrázek k úloze"></svg>
+    </div>
+    <div class="panel">
+      <div class="qrow">
+        <button class="talk" id="talk" aria-label="Přečti otázku"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 8.5a5 5 0 0 1 0 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+        <p class="q" id="q">Jak se jmenuje?</p>
+      </div>
+      <div class="choices" id="choices"></div>
+      <div class="feedback" id="fb" aria-live="polite"></div>
+    </div>
+  </main>
+</div>
+
+<div class="overlay" id="intro">
+  <div class="card">
+    <h2>Tvary a tělesa</h2>
+    <p>6 úloh. Správně hned = gól!</p>
+    <div class="gallery" id="gallery"></div>
+    <button class="big" data-lv="1">Start: 1. třetina</button>
+    <div class="levels">
+      <button class="big alt" data-lv="2">2. třetina<small>tělesa</small></button>
+      <button class="big alt" data-lv="3">3. třetina<small>věci kolem nás</small></button>
+      <button class="big alt" data-lv="4">Prodloužení<small>detektiv těles</small></button>
+      <button class="big alt" data-lv="5">Nájezdy<small>stavby z krychlí</small></button>
+    </div>
+    <a class="big alt" href="index.html">Zpět na hry</a>
+  </div>
+</div>
+
+<div class="overlay" id="end" hidden>
+  <div class="card">
+    <h2 id="endTitle">Třetina dohraná!</h2>
+    <div class="goalsline" id="endGoals"></div>
+    <div class="badge-card">
+      <svg class="badge-ico" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 4l7 14 15 2-11 11 3 15-14-7-14 7 3-15L10 20l15-2z" fill="var(--star)"/></svg>
+      <div><b id="badgeName"></b><span id="badgeText"></span></div>
+    </div>
+    <div class="move" id="move"></div>
+    <button class="big" id="next">Pokračovat</button>
+    <button class="big alt" id="again">Hrát znovu</button>
+    <a class="big alt" href="index.html">Zpět na hry</a>
+  </div>
+</div>
+
+<script src="stats.js"></script>
+<script>
+/* Záznam výsledků pro rodiče (stats.js). Chyba záznamu nikdy nezastaví hru. */
+const hs=(f,...a)=>{try{if(window.HS)window.HS[f](...a)}catch(e){}};
+document.getElementById("nojs").remove();
+(()=>{
+const ROUND=6, $=id=>document.getElementById(id);
+const fig=$('fig'), choices=$('choices'), fb=$('fb'), q=$('q'), cap=$('caption');
+const S={level:1,i:0,items:[],results:[],firstTry:true,logged:false,sound:true};
+const R=(a,b)=>a+Math.random()*(b-a), RI=(a,b)=>Math.floor(R(a,b+1));
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const shuffle=a=>{a=[...a];for(let k=a.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[a[k],a[j]]=[a[j],a[k]]}return a};
+function noRepeat(list,key=x=>x){for(let i=1;i<list.length;i++){if(key(list[i])===key(list[i-1])){const j=list.findIndex((x,k)=>k>i&&key(x)!==key(list[i-1]));if(j>0)[list[i],list[j]]=[list[j],list[i]]}}return list}
+
+// ---------- zvuk a čtení nahlas (iOS: odemyká se až dotykem) ----------
+let ac=null;
+function unlockAudio(){try{if(!ac)ac=new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){}}
+function tone(freqs,dur=.12){if(!S.sound||!ac)return;try{const t=ac.currentTime;freqs.forEach((f,k)=>{const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(.0001,t+k*dur);g.gain.exponentialRampToValueAtTime(.18,t+k*dur+.02);g.gain.exponentialRampToValueAtTime(.0001,t+k*dur+dur);o.connect(g).connect(ac.destination);o.start(t+k*dur);o.stop(t+k*dur+dur+.02)})}catch(e){}}
+const good=()=>tone([660,880]), bad=()=>tone([300,240],.16), fanfare=()=>tone([523,659,784,1046],.14);
+const canSpeak='speechSynthesis' in window; let voice=null;
+function pickVoice(){if(!canSpeak)return;const v=speechSynthesis.getVoices();voice=v.find(x=>/^cs/i.test(x.lang))||null}
+if(canSpeak){pickVoice();speechSynthesis.onvoiceschanged=pickVoice}
+function say(t,delay=0){if(!S.sound||!canSpeak)return;try{if(!voice)pickVoice();speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='cs-CZ';if(voice)u.voice=voice;u.rate=.9;setTimeout(()=>speechSynthesis.speak(u),delay)}catch(e){}}
+let unlocked=false;
+document.addEventListener('pointerdown',()=>{if(unlocked||!canSpeak)return;unlocked=true;try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch(e){}},{capture:true});
+$('sound').onclick=()=>{unlockAudio();S.sound=!S.sound;$('sound').textContent=S.sound?'🔈':'🔇';if(!S.sound&&canSpeak)speechSynthesis.cancel()};
+$('talk').onclick=()=>{const it=S.items[S.i];if(it)say((it.caption?it.caption+'. ':'')+it.q)};
+
+// ---------- kreslení těles (volné rovnoběžné promítání, schované hrany čárkovaně) ----------
+let uid=0;
+const PAL=[{t:'#C7DDF8',f:'#86B4EC',s:'#5A8FD0'},{t:'#F9D0D0',f:'#EE9696',s:'#CC6464'},{t:'#CDEDD8',f:'#86CFA1',s:'#56A673'},
+           {t:'#FCE6AE',f:'#F3C85C',s:'#C99B32'},{t:'#E0D3F7',f:'#B39AE7',s:'#8669C4'}];
+const ICON_PAL={t:'#C7DDF8',f:'#86B4EC',s:'#5A8FD0'};
+const ST='stroke="currentColor" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"';
+const HIDS='fill="none" stroke="currentColor" stroke-width="3.5" stroke-dasharray="9 8" stroke-linecap="round" opacity=".6"';
+const P=pts=>pts.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ');
+const mirror=(svg,m)=>m?`<g transform="translate(300 0) scale(-1 1)">${svg}</g>`:svg;
+
+function box(w,h,d,c,o={}){
+  const dx=d*.42, dy=d*.38, x0=150-(w+dx)/2, y0=150-(h+dy)/2+dy;
+  const A=[x0,y0],B=[x0+w,y0],Cc=[x0+w,y0+h],D=[x0,y0+h], Bt=[x0+w+dx,y0-dy], At=[x0+dx,y0-dy], Cb=[x0+w+dx,y0+h-dy], H=[x0+dx,y0+h-dy];
+  let s=`<polygon points="${P([A,B,Cc,D])}" fill="${c.f}" ${ST}/>`+
+        `<polygon points="${P([A,B,Bt,At])}" fill="${c.t}" ${ST}/>`+
+        `<polygon points="${P([B,Bt,Cb,Cc])}" fill="${c.s}" ${ST}/>`;
+  if(o.hid!==false) s+=`<polyline points="${P([D,H,Cb])}" ${HIDS}/><line x1="${H[0]}" y1="${H[1]}" x2="${At[0]}" y2="${At[1]}" ${HIDS}/>`;
+  return mirror(s,o.m);
+}
+function cylinder(rx,hgt,c,o={}){
+  const ry=rx*.3, cx=150, yt=150-hgt/2, yb=150+hgt/2, g='g'+(uid++);
+  let s=`<defs><linearGradient id="${g}" x1="0" x2="1"><stop offset="0" stop-color="${c.s}"/><stop offset=".45" stop-color="${c.f}"/><stop offset="1" stop-color="${c.s}"/></linearGradient></defs>`+
+    `<path d="M${cx-rx} ${yt} L${cx-rx} ${yb} A${rx} ${ry} 0 0 0 ${cx+rx} ${yb} L${cx+rx} ${yt} Z" fill="url(#${g})" ${ST}/>`+
+    `<ellipse cx="${cx}" cy="${yt}" rx="${rx}" ry="${ry}" fill="${c.t}" ${ST}/>`;
+  if(o.hid!==false) s+=`<path d="M${cx-rx} ${yb} A${rx} ${ry} 0 0 1 ${cx+rx} ${yb}" ${HIDS}/>`;
+  return s;
+}
+function cone(rx,hgt,c,o={}){
+  const ry=rx*.3, cx=150, ya=150-hgt/2-ry/2, yb=150+hgt/2-ry/2, g='g'+(uid++);
+  let s=`<defs><linearGradient id="${g}" x1="0" x2="1"><stop offset="0" stop-color="${c.s}"/><stop offset=".45" stop-color="${c.f}"/><stop offset="1" stop-color="${c.s}"/></linearGradient></defs>`+
+    `<path d="M${cx} ${ya} L${cx-rx} ${yb} A${rx} ${ry} 0 0 0 ${cx+rx} ${yb} Z" fill="url(#${g})" ${ST}/>`;
+  if(o.stripes) o.stripes.forEach(([a,b])=>{ // pruhy (dopravní kužel): a,b = podíl výšky od špičky
+    const L=t=>[cx-rx*t,ya+(yb-ya)*t], Rr=t=>[cx+rx*t,ya+(yb-ya)*t];
+    s+=`<path d="M${P([L(a)])} A${rx*a} ${ry*a} 0 0 0 ${P([Rr(a)])} L${P([Rr(b)])} A${rx*b} ${ry*b} 0 0 1 ${P([L(b)])} Z" fill="#FFFFFF" stroke="none"/>`;});
+  if(o.stripes) s+=`<path d="M${cx} ${ya} L${cx-rx} ${yb} A${rx} ${ry} 0 0 0 ${cx+rx} ${yb} Z" fill="none" ${ST}/>`;
+  if(o.hid!==false) s+=`<path d="M${cx-rx} ${yb} A${rx} ${ry} 0 0 1 ${cx+rx} ${yb}" ${HIDS}/>`;
+  return s;
+}
+function sphere(r,c,o={}){
+  const g='g'+(uid++);
+  let s=`<defs><radialGradient id="${g}" cx=".36" cy=".32" r=".75"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".25" stop-color="${c.t}"/><stop offset=".7" stop-color="${c.f}"/><stop offset="1" stop-color="${c.s}"/></radialGradient></defs>`+
+    `<circle cx="150" cy="150" r="${r}" fill="url(#${g})" ${ST}/>`;
+  if(o.hid!==false) s+=`<path d="M${150-r} 150 A${r} ${r*.3} 0 0 0 ${150+r} 150" fill="none" stroke="currentColor" stroke-width="3" opacity=".7"/><path d="M${150-r} 150 A${r} ${r*.3} 0 0 1 ${150+r} 150" ${HIDS}/>`;
+  return s;
+}
+function pyramid(w,hgt,c,o={}){
+  const d=w, dx=d*.42, dy=d*.38, x0=150-(w+dx)/2, yb=150+(hgt+dy)/2-dy*.3;
+  const FL=[x0,yb],FR=[x0+w,yb],BR=[x0+w+dx,yb-dy],BL=[x0+dx,yb-dy], T=[x0+w/2+dx/2, yb-dy/2-hgt];
+  let s=`<polygon points="${P([FL,FR,T])}" fill="${c.f}" ${ST}/><polygon points="${P([FR,BR,T])}" fill="${c.s}" ${ST}/>`;
+  if(o.hid!==false) s+=`<polyline points="${P([FL,BL,BR])}" ${HIDS}/><line x1="${BL[0]}" y1="${BL[1]}" x2="${T[0]}" y2="${T[1]}" ${HIDS}/>`;
+  return mirror(s,o.m);
+}
+// rovinné útvary
+function flat(kind,c,o={}){
+  const st=`fill="${c.f}" ${ST}`, rot=o.rot||0;
+  let s='';
+  if(kind==='ctverec'){const a=o.a||150;s=`<rect x="${150-a/2}" y="${150-a/2}" width="${a}" height="${a}" ${st}/>`}
+  else if(kind==='obdelnik'){const w=o.w||220,h=o.h||120;s=`<rect x="${150-w/2}" y="${150-h/2}" width="${w}" height="${h}" ${st}/>`}
+  else if(kind==='trojuhelnik'){s=`<polygon points="${P(o.pts||[[150,45],[260,245],[40,245]])}" ${st}/>`}
+  else {s=`<circle cx="150" cy="150" r="${o.r||100}" ${st}/>`}
+  return rot?`<g transform="rotate(${rot} 150 150)">${s}</g>`:s;
+}
+
+// ---------- obsah ----------
+const FLAT={ctverec:{n:'čtverec',hint:'4 stejně dlouhé strany.'},obdelnik:{n:'obdélník',hint:'2 strany dlouhé, 2 krátké.'},
+            trojuhelnik:{n:'trojúhelník',hint:'Spočítej rohy. Jsou 3.'},kruh:{n:'kruh',hint:'Nemá žádný roh. Je kulatý.'}};
+const SOL={
+  krychle:{n:'krychle',hint:'Všechny stěny jsou stejné čtverce.',twin:'kvadr'},
+  kvadr:{n:'kvádr',hint:'Stěny jsou obdélníky. Je protáhlý.',twin:'krychle'},
+  koule:{n:'koule',hint:'Kulatá ze všech stran. Nemá hranu.',twin:'valec'},
+  valec:{n:'válec',hint:'Nahoře a dole kruh. Jako puk!',twin:'koule'},
+  kuzel:{n:'kužel',hint:'Dole kruh, nahoře špička.',twin:'jehlan'},
+  jehlan:{n:'jehlan',hint:'Dole čtverec, nahoře špička.',twin:'kuzel'}};
+const SOL_KEYS=Object.keys(SOL), FLAT_KEYS=Object.keys(FLAT);
+const cap1=s=>s[0].toUpperCase()+s.slice(1);
+
+function drawFlat(k,c,vary){
+  if(!vary) return flat(k,c,k==='ctverec'?{a:170}:k==='obdelnik'?{w:240,h:130}:k==='kruh'?{r:105}:{});
+  if(k==='ctverec') return flat(k,c,{a:R(110,180),rot:pick([0,0,R(-15,15)])});
+  if(k==='obdelnik'){const tall=Math.random()<.35,a=R(200,250),b=a/R(1.7,2.3);return flat(k,c,{w:tall?b:a,h:tall?a:b,rot:pick([0,0,R(-12,12)])})}
+  if(k==='trojuhelnik'){const t=pick(['eq','right','wide','tall']);
+    const pts={eq:[[150,45],[260,240],[40,240]],right:[[60,50],[60,245],[245,245]],wide:[[40,210],[260,210],[R(100,200),90]],tall:[[150,30],[215,265],[85,265]]}[t];
+    return flat(k,c,{pts,rot:pick([0,R(-20,20)])})}
+  return flat(k,c,{r:R(70,110)});
+}
+function drawSolid(k,c,vary,o={}){
+  const m=vary&&Math.random()<.5;
+  if(k==='krychle'){const a=vary?R(120,150):140;return box(a,a,a,c,{m,...o})}
+  if(k==='kvadr'){if(!vary)return box(175,95,95,c,o);const t=pick(['wide','tall','flat']);
+    return t==='wide'?box(R(170,190),R(85,100),R(80,100),c,{m,...o}):t==='tall'?box(R(80,95),R(165,185),R(80,95),c,{m,...o}):box(R(160,180),R(55,70),R(130,150),c,{m,...o})}
+  if(k==='koule') return sphere(vary?R(85,110):105,c,o);
+  if(k==='valec'){if(!vary)return cylinder(75,150,c,o);return Math.random()<.5?cylinder(R(55,75),R(150,180),c,o):cylinder(R(95,110),R(70,100),c,o)}
+  if(k==='kuzel') return vary?cone(R(70,100),R(150,190),c,o):cone(90,170,c,o);
+  return vary?pyramid(R(130,160),R(130,170),c,{m,...o}):pyramid(150,150,c,o);
+}
+const icon=(svg)=>`<svg class="mi" viewBox="0 0 300 300" aria-hidden="true">${svg}</svg>`;
+const solidIcon=k=>icon(drawSolid(k,ICON_PAL,false,{hid:false}));
+const flatIcon=k=>icon(drawFlat(k,ICON_PAL,false));
+
+// věci kolem nás: emoji nebo vlastní obrázek
+const emo=e=>`<text x="150" y="160" font-size="190" text-anchor="middle" dominant-baseline="middle">${e}</text>`;
+const OBJ=[
+  {a:'koule',n:'míč',d:()=>emo('⚽')},{a:'koule',n:'basketbalový míč',d:()=>emo('🏀')},{a:'koule',n:'pomeranč',d:()=>emo('🍊')},{a:'koule',n:'tenisák',d:()=>emo('🎾')},
+  {a:'krychle',n:'hrací kostka',d:()=>emo('🎲')},{a:'krychle',n:'kostka ledu',d:()=>emo('🧊')},
+  {a:'krychle',n:'kostka stavebnice',d:()=>box(140,140,140,{t:'#FFD36E',f:'#F2B630',s:'#C98E12'},{hid:false})+`<text x="116" y="196" font-size="70" font-family="Fredoka,sans-serif" font-weight="700" text-anchor="middle" fill="#1C2A3A">A</text>`},
+  {a:'kvadr',n:'cihla',d:()=>emo('🧱')},{a:'kvadr',n:'krabice',d:()=>emo('📦')},{a:'kvadr',n:'máslo',d:()=>emo('🧈')},
+  {a:'kvadr',n:'krabice od bot',d:()=>box(200,80,110,{t:'#E9C9A0',f:'#D4A46A',s:'#B07F45'},{hid:false})+`<line x1="${150-(200+46)/2}" y1="150" x2="${150-(200+46)/2+200}" y2="150" stroke="#1C2A3A" stroke-width="3" opacity=".4"/>`},
+  {a:'valec',n:'hokejový puk',d:()=>cylinder(100,55,{t:'#5A5F66',f:'#33373C',s:'#15181B'},{hid:false})},
+  {a:'valec',n:'plechovka',d:()=>emo('🥫')},{a:'valec',n:'toaletní papír',d:()=>emo('🧻')},{a:'valec',n:'buben',d:()=>emo('🥁')},{a:'valec',n:'svíčka',d:()=>emo('🕯️')},
+  {a:'kuzel',n:'kornout zmrzliny',d:()=>emo('🍦')},
+  {a:'kuzel',n:'dopravní kužel',d:()=>cone(95,175,{t:'#FFB37A',f:'#FF8A3D',s:'#D9601A'},{hid:false,stripes:[[.32,.44],[.62,.74]]})+`<rect x="40" y="${150+175/2-95*.3/2+18}" width="220" height="16" rx="6" fill="#D9601A" stroke="currentColor" stroke-width="4"/>`},
+  {a:'kuzel',n:'čepice na oslavu',d:()=>cone(85,180,{t:'#E7B8F2',f:'#C77DDB',s:'#9A4DB3'},{hid:false,stripes:[[.3,.38],[.55,.63],[.8,.88]]})+`<circle cx="150" cy="${150-180/2-85*.3/2}" r="16" fill="#FFC34D" stroke="currentColor" stroke-width="4"/>`},
+  {a:'jehlan',n:'pyramida',d:()=>`<rect x="0" y="232" width="300" height="68" fill="#F1D9A2"/>`+pyramid(180,150,{t:'#F2D58B',f:'#E3BC60',s:'#B88F35'},{hid:false})+`<circle cx="250" cy="55" r="26" fill="#FFC34D"/>`},
+  {a:'jehlan',n:'střecha věže',d:()=>pyramid(110,150,{t:'#E58C7A',f:'#C9573F',s:'#9C3B27'},{hid:false})}
+];
+
+// ---------- stavby z krychlí (izometrie, vzadu vyšší sloupce → všechny vršky vidět, nic schovaného navíc) ----------
+function buildHeights(min,max){
+  for(let t=0;t<400;t++){
+    const ni=RI(1,3), nj=RI(1,3), h=[];
+    for(let i=0;i<ni;i++){h.push([]);for(let j=0;j<nj;j++){
+      const lim=Math.min(i?h[i-1][j]:4, j?h[i][j-1]:4); h[i].push(i+j===0?RI(1,4):RI(0,lim))}}
+    const n=h.flat().reduce((a,b)=>a+b,0);
+    if(n>=min&&n<=max&&h.flat().filter(Boolean).length>1) return {h,n};
+  }
+  return {h:[[2,1],[1,0]],n:4};
+}
+function drawBuild(h){
+  const c30=Math.cos(Math.PI/6), cubes=[];
+  h.forEach((row,i)=>row.forEach((v,j)=>{for(let z=0;z<v;z++)cubes.push([i,j,z])}));
+  cubes.sort((a,b)=>(a[0]+a[1])-(b[0]+b[1])||a[2]-b[2]);
+  const pr=(x,y,z)=>[(x-y)*c30,(x+y)*.5-z];
+  const polys=[];
+  cubes.forEach(([x,y,z])=>{
+    polys.push(['#7FB3CC',[pr(x,y,z+1),pr(x+1,y,z+1),pr(x+1,y+1,z+1),pr(x,y+1,z+1)]]);  // vršek
+    polys.push(['#3E7C99',[pr(x+1,y,z),pr(x+1,y+1,z),pr(x+1,y+1,z+1),pr(x+1,y,z+1)]]);  // pravá stěna
+    polys.push(['#2C5F78',[pr(x,y+1,z),pr(x+1,y+1,z),pr(x+1,y+1,z+1),pr(x,y+1,z+1)]]);  // levá stěna
+  });
+  const all=polys.flatMap(p=>p[1]), xs=all.map(p=>p[0]), ys=all.map(p=>p[1]);
+  const x0=Math.min(...xs), x1=Math.max(...xs), y0=Math.min(...ys), y1=Math.max(...ys);
+  const k=Math.min(250/(x1-x0),250/(y1-y0),75), ox=150-(x0+x1)/2*k, oy=150-(y0+y1)/2*k;
+  return polys.map(([col,pts])=>`<polygon points="${P(pts.map(p=>[ox+p[0]*k,oy+p[1]*k]))}" fill="${col}" stroke="#16384A" stroke-width="3" stroke-linejoin="round"/>`).join('');
+}
+const kostek=n=>n===1?'kostka':n<5?'kostky':'kostek';
+
+// ---------- skládání úloh ----------
+function opts4(ans,pool,twin){
+  const rest=shuffle(pool.filter(k=>k!==ans&&k!==twin)).slice(0,twin?2:3);
+  return shuffle([ans,...(twin?[twin]:[]),...rest]);
+}
+function makeRound(level){
+  if(level===1){
+    const ks=noRepeat(shuffle([...FLAT_KEYS,...shuffle(FLAT_KEYS).slice(0,2)]));
+    return ks.map(k=>({skill:'Rovinné útvary',q:'Jak se jmenuje?',stage:drawFlat(k,pick(PAL),true),
+      opts:shuffle(FLAT_KEYS).map(x=>({k:x,label:FLAT[x].n})),ans:k,hint:FLAT[k].hint,ok:cap1(FLAT[k].n)+'! '+FLAT[k].hint,say:FLAT[k].n,log:FLAT[k].n}));
+  }
+  if(level===2){
+    return shuffle(SOL_KEYS).map(k=>({skill:'Tělesa',q:'Které je to těleso?',stage:drawSolid(k,pick(PAL),true),
+      opts:opts4(k,SOL_KEYS,SOL[k].twin).map(x=>({k:x,label:SOL[x].n})),ans:k,hint:SOL[k].hint,ok:cap1(SOL[k].n)+'! '+SOL[k].hint,say:SOL[k].n,log:SOL[k].n}));
+  }
+  if(level===3){
+    return shuffle(SOL_KEYS).map(k=>{const o=pick(OBJ.filter(x=>x.a===k));
+      return {skill:'Tělesa kolem nás',q:'Jaké je to těleso?',caption:cap1(o.n),stage:o.d(),
+        opts:opts4(k,SOL_KEYS,SOL[k].twin).map(x=>({k:x,label:SOL[x].n,icon:solidIcon(x)})),ans:k,
+        hint:SOL[k].hint,ok:`Ano! ${cap1(o.n)} je ${SOL[k].n}.`,say:`${o.n} je ${SOL[k].n}`,log:`${o.n} → ${SOL[k].n}`}});
+  }
+  if(level===5){
+    const ranges=[[3,5],[4,6],[5,8],[6,9],[7,11],[8,13]];
+    return ranges.map(([a,b])=>{const {h,n}=buildHeights(a,b);
+      const near=shuffle([n-2,n-1,n+1,n+2].filter(x=>x>=1)).slice(0,3);
+      return {skill:'Stavby z krychlí',q:'Kolik je tam kostek?',stage:drawBuild(h),num:true,
+        opts:[n,...near].sort((x,y)=>x-y).map(x=>({k:String(x),label:String(x)})),ans:String(n),
+        hint:'Počítej i kostky pod těmi nahoře.',ok:`Ano! Je tam ${n} ${kostek(n)}.`,say:String(n),log:`stavba → ${n}`}});
+  }
+  // Prodloužení: vlastnosti těles – logika
+  const solOpt=x=>({k:x,label:SOL[x].n,icon:solidIcon(x)});
+  const ramp=`<polygon points="30,250 270,250 30,110" fill="var(--state-soft)" ${ST}/><path d="M60 80 L215 170" fill="none" stroke="var(--ok)" stroke-width="7" stroke-linecap="round"/><path d="M190 172 L215 170 L205 147" fill="none" stroke="var(--ok)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const qmark=`<text x="150" y="165" font-size="200" font-family="Fredoka,sans-serif" font-weight="700" text-anchor="middle" dominant-baseline="middle" fill="var(--accent)">?</text>`;
+  const T={
+    roll:()=>{const a=pick(['koule','valec','kuzel']);return {skill:'Vlastnosti těles',q:'Co se kutálí?',stage:ramp,
+      opts:shuffle([a,'krychle','kvadr','jehlan']).map(solOpt),ans:a,hint:'Kutálí se, co je kulaté.',ok:`Ano! ${cap1(SOL[a].n)} se kutálí.`,say:SOL[a].n,log:'kutálí se → '+SOL[a].n}},
+    tip:()=>{const a=pick(['kuzel','jehlan']);return {skill:'Vlastnosti těles',q:'Co má špičku?',stage:qmark,
+      opts:shuffle([a,...shuffle(['krychle','kvadr','koule','valec']).slice(0,3)]).map(solOpt),ans:a,hint:'Hledej ostrou špičku nahoře.',ok:`Ano! ${cap1(SOL[a].n)} má špičku.`,say:SOL[a].n,log:'má špičku → '+SOL[a].n}},
+    noEdge:()=>({skill:'Vlastnosti těles',q:'Co nemá žádnou hranu?',stage:qmark,
+      opts:shuffle(['koule','valec','krychle','kuzel']).map(solOpt),ans:'koule',hint:'Hrana je čára, kde se stěny potkají.',ok:'Ano! Koule nemá hranu.',say:'koule',log:'bez hrany → koule'}),
+    sixSq:()=>({skill:'Vlastnosti těles',q:'Co má 6 stejných čtverců?',stage:qmark,
+      opts:shuffle(['krychle','kvadr','jehlan','valec']).map(solOpt),ans:'krychle',hint:'Všechny stěny musí být stejné.',ok:'Ano! Krychle má 6 stejných čtverců.',say:'krychle',log:'6 čtverců → krychle'}),
+    stamp:(k)=>{const map={krychle:'ctverec',kvadr:'obdelnik',valec:'kruh',kuzel:'kruh',jehlan:'ctverec'},a=map[k];
+      return {skill:'Stopa tělesa',q:'Jakou stopu nechá dole?',stage:drawSolid(k,pick(PAL),false),
+        opts:shuffle(FLAT_KEYS).map(x=>({k:x,label:FLAT[x].n,icon:flatIcon(x)})),ans:a,hint:'Podívej se na stěnu úplně dole.',
+        ok:`Ano! ${cap1(SOL[k].n)} nechá ${FLAT[a].n}.`,say:FLAT[a].n,log:`${SOL[k].n} → ${FLAT[a].n}`}},
+    faces:()=>{const k=pick(['krychle','kvadr','jehlan']),a=k==='jehlan'?'5':'6';
+      return {skill:'Počet stěn',q:'Kolik má stěn?',stage:drawSolid(k,pick(PAL),false),num:true,
+        opts:['4','5','6','8'].map(x=>({k:x,label:x})),ans:a,hint:'Počítej i stěny vzadu a dole. Čárkované jsou schované.',
+        ok:k==='jehlan'?'Ano! Jehlan má 5 stěn.':`Ano! ${cap1(SOL[k].n)} má 6 stěn.`,say:a,log:`${SOL[k].n} → ${a} stěn`}}
+  };
+  const stampK=shuffle(['krychle','kvadr','valec','kuzel','jehlan']);
+  return noRepeat(shuffle([T.roll(),T.tip(),pick([T.noEdge,T.sixSq])(),T.stamp(stampK[0]),T.stamp(stampK[1]),T.faces()]),x=>x.skill);
+}
+
+// ---------- hra ----------
+const PRAISE=['Výborně!','Přesně tak!','Super!','Gól!','Paráda!'];
+const LV={1:{tag:'1. třetina',title:'Rovinné útvary'},2:{tag:'2. třetina',title:'Tělesa'},3:{tag:'3. třetina',title:'Věci kolem nás'},4:{tag:'Prodloužení',title:'Detektiv těles'},5:{tag:'Nájezdy',title:'Stavby z krychlí'}};
+const MOVE={1:'Teď 5 dřepů! Pak 2. třetina.',2:'10 skoků panáka! Pak 3. třetina.',3:'Najdi doma kouli, válec a krychli. Přines je!',4:'Teď 5 dřepů! Pak nájezdy.',5:'Hotovo! Postav si stavbu z kostek a spočítej ji.'};
+
+function renderTop(){
+  const p=$('pucks');p.innerHTML='';
+  for(let k=0;k<ROUND;k++){const d=document.createElement('span');d.className='puck'+(k===S.i&&S.results.length<ROUND?' cur':'')+(S.results[k]===true?' goal':S.results[k]===false?' miss':'');p.appendChild(d)}
+  $('count').textContent=`${Math.min(S.i+1,ROUND)} z ${ROUND}`;
+  $('goals').textContent=`Góly: ${S.results.filter(Boolean).length}`;
+  $('levelTag').textContent=LV[S.level].tag;
+}
+function show(){
+  const it=S.items[S.i]; S.firstTry=true; S.logged=false;
+  fb.textContent=''; fb.className='feedback'; renderTop();
+  fig.innerHTML=it.stage;
+  cap.hidden=!it.caption; cap.textContent=it.caption||'';
+  q.textContent=it.q;
+  choices.innerHTML=''; choices.style.pointerEvents='';
+  it.opts.forEach(o=>{
+    const b=document.createElement('button'); b.className='choice'+(it.num?' num':'');
+    b.innerHTML=(o.icon||'')+'<span>'+o.label+'</span>';
+    b.addEventListener('click',()=>answer(o.k,b));
+    choices.appendChild(b);
+  });
+}
+function answer(k,btn){
+  unlockAudio();
+  const it=S.items[S.i], correct=k===it.ans;
+  if(!S.logged){S.logged=true; hs('task',it.skill,it.log,correct?2:1)}
+  if(correct){
+    good(); say(it.say,150); btn.classList.add('right');
+    [...choices.children].forEach(c=>{if(c!==btn)c.classList.add('done')});
+    fb.className='feedback good'; fb.textContent=(S.firstTry?pick(PRAISE)+' ':'')+it.ok;
+    choices.style.pointerEvents='none';
+    setTimeout(next,S.firstTry?1700:2200);
+  }else{
+    bad(); S.firstTry=false; btn.classList.add('shake','done');
+    setTimeout(()=>btn.classList.remove('shake'),450);
+    fb.className='feedback hint'; fb.textContent='Zkus znovu. '+it.hint;
+  }
+}
+function next(){S.results[S.i]=S.firstTry;S.i++;if(S.i>=ROUND){renderTop();finish()}else show()}
+function finish(){
+  const n=S.results.filter(Boolean).length; fanfare(); hs('end',n,ROUND);
+  $('endTitle').textContent=S.level===5?'Nájezdy dohrané!':`${LV[S.level].tag} dohraná!`;
+  $('endGoals').textContent=`Góly: ${n} z ${ROUND}`;
+  let name,text;
+  if(n===ROUND){name='Čisté konto';text='Všechno hned správně!'}
+  else if(n>=4){name='Útočník';text='Skoro všechno napoprvé.'}
+  else{name='Hráč týmu';text='Dohrál jsi to celé. To se počítá!'}
+  $('badgeName').textContent=name; $('badgeText').textContent=text;
+  $('move').textContent=MOVE[S.level];
+  const nb=$('next');
+  if(S.level<5){nb.hidden=false;nb.textContent='Pokračovat: '+LV[S.level+1].tag}else nb.hidden=true;
+  $('end').hidden=false;
+}
+function start(level){
+  unlockAudio(); S.level=level; S.i=0; S.results=[]; S.items=makeRound(level);
+  hs('start',`${LV[level].tag} – ${LV[level].title}`);
+  $('intro').hidden=true; $('end').hidden=true; show();
+  try{navigator.wakeLock?.request('screen').catch(()=>{})}catch(e){}
+}
+document.querySelectorAll('[data-lv]').forEach(b=>b.onclick=()=>start(+b.dataset.lv));
+$('next').onclick=()=>start(S.level+1); $('again').onclick=()=>start(S.level);
+document.addEventListener('gesturestart',e=>e.preventDefault(),{passive:false});
+document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false});
+
+// úvodní galerie těles
+$('gallery').innerHTML=SOL_KEYS.map((k,i)=>`<div><svg viewBox="0 0 300 300" aria-hidden="true">${drawSolid(k,PAL[i%PAL.length],false)}</svg>${SOL[k].n}</div>`).join('');
+S.items=makeRound(1); renderTop(); show();
+})();
+</script>
+</body>
+</html>
