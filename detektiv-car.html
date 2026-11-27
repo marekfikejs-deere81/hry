@@ -8,7 +8,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>Detektiv čar</title>
 <meta name="hra:predmet" content="Matematika">
-<meta name="hra:popis" content="Křivé a lomené čáry, otevřené a uzavřené">
+<meta name="hra:popis" content="Křivé a lomené čáry, otevřené a uzavřené, dokresli obrazec">
 <meta name="hra:pridano" content="2026.10.23">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -116,6 +116,27 @@ main{flex:1; min-height:0; display:grid; gap:18px; grid-template-columns:1fr; gr
 .badge-card span{font-size:19px; color:var(--muted)}
 .goalsline{font-family:var(--f-display); font-size:30px; font-weight:700}
 .move{background:var(--ok-soft); color:var(--ok); border-radius:16px; padding:14px; font-weight:700; font-size:22px}
+/* 3. třetina – Dokresli obrazec (učebnice str. 70, úloha 2) */
+:root{--pat:#C76A06}
+:root[data-theme="dark"]{--pat:#FFB347}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--pat:#FFB347}}
+.stage .gl{stroke:var(--curve); stroke-width:1.5; opacity:.35}
+.stage .pat{stroke:var(--pat); stroke-width:5; stroke-linecap:round}
+.stage .usr{stroke:var(--curve); stroke-width:6; stroke-linecap:round}
+.stage .tmp{stroke:var(--curve); stroke-width:4; stroke-linecap:round; opacity:.5; stroke-dasharray:6 6}
+.stage .wrong{stroke:var(--broken); stroke-width:6; stroke-linecap:round; stroke-dasharray:8 7}
+.stage .hintl{stroke:var(--ok); stroke-width:6; stroke-linecap:round; stroke-dasharray:6 8; animation:blink .6s 4}
+@keyframes blink{50%{opacity:.15}}
+.stage .zone{fill:var(--curve-soft); stroke:var(--curve); stroke-width:2; stroke-dasharray:8 6}
+.stage .dot{fill:var(--muted)} .stage .dot.sel{fill:var(--curve)}
+.stage .qm{font-family:var(--f-display); font-weight:700; fill:var(--curve); font-size:44px; text-anchor:middle; dominant-baseline:central}
+.choices.three{grid-template-columns:repeat(3,1fr); gap:10px}
+.choices.one{grid-template-columns:1fr}
+.choice.opt{min-height:120px; padding:8px; background:var(--card); border-color:var(--grid)}
+.choice.opt svg{width:100%; height:auto; max-height:120px}
+.choice svg .og{stroke:var(--curve); stroke-width:1.5; opacity:.35}
+.choice svg .ol{stroke:var(--pat); stroke-width:5}
+.choice.hintb{min-height:72px; flex-direction:row; font-size:24px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important; transition:none!important}}
 @media (max-width:560px){.choice{min-height:110px}.choice svg{width:70px;height:40px}.rules{grid-template-columns:1fr}.pucks{display:none}}
 </style>
@@ -165,8 +186,10 @@ body{margin:0}
       <div class="rule"><b>Má rohy?</b><br>ano → <span style="color:var(--broken)">lomená</span><br>ne → <span style="color:var(--curve)">křivá</span></div>
       <div class="rule"><b>Kolik konců?</b><br>2 → otevřená<br>0 → uzavřená</div>
     </div>
+    <p><b>3. třetina:</b> Dokresli obrazec.<br>Ťukni na 2 tečky = čára.</p>
     <button class="big" id="start1">Start: 1. třetina</button>
     <button class="big alt" id="start2">Rovnou 2. třetina (s pastmi)</button>
+    <button class="big alt" id="start3">Rovnou 3. třetina (dokresli obrazec)</button>
     <a class="big alt" href="index.html" style="display:flex;align-items:center;justify-content:center;text-decoration:none">Zpět na hry</a>
   </div>
 </div>
@@ -233,7 +256,168 @@ const LEVELS={
  1:{curve_open:['wave','arc','s'],curve_closed:['circle','ellipse'],broken_open:['zigzag','stairs','u'],broken_closed:['polyClosed','house']},
  2:{curve_open:['spiral','cgap','cgap'],curve_closed:['blob','ellipse'],broken_open:['polyOpen','polyGap','polyGap'],broken_closed:['star','polyClosedBig']}
 };
+// ---------- 3. třetina: Dokresli obrazec (vzory v mřížce, výška 2 čtverečky) ----------
+const PAT={
+ cikcak:{n:'cikcak',p:2,s:[[0,2,1,0],[1,0,2,2]]},
+ zuby:{n:'zuby',p:2,s:[[0,2,1,0],[1,0,1,2],[1,2,2,0],[2,0,2,2]]},
+ hradby:{n:'hradby',p:2,s:[[0,2,0,0],[0,0,1,0],[1,0,1,2],[1,2,2,2]]},
+ trojuhelniky:{n:'trojúhelníky',p:2,s:[[0,2,1,0],[1,0,2,2],[0,2,2,2]]},
+ strisky:{n:'stříšky',p:2,s:[[0,2,1,0],[1,0,2,2],[1,0,1,2]]},
+ vlajky:{n:'vlajky',p:2,s:[[0,2,0,0],[0,0,1,1],[1,1,0,1]]},
+ kosoctverce:{n:'kosočtverce',p:2,s:[[0,1,1,0],[1,0,2,1],[2,1,1,2],[1,2,0,1]]},
+ masle:{n:'mašle',p:2,s:[[0,0,0,2],[0,0,2,2],[0,2,2,0]]},
+ cesta:{n:'stříška a cesta',p:3,s:[[0,2,1,0],[1,0,2,2],[2,2,3,2]]}
+};
+const EASY=['cikcak','hradby','trojuhelniky','zuby','vlajky','strisky'];
+const DRAW=['cikcak','hradby','strisky','zuby','trojuhelniky','vlajky','cesta','kosoctverce','masle'];
+const shuffle=a=>{a=[...a];for(let k=a.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[a[k],a[j]]=[a[j],a[k]]}return a};
+const gcd=(a,b)=>b?gcd(b,a%b):a;
+function pieces(x1,y1,x2,y2){const dx=x2-x1,dy=y2-y1,g=gcd(Math.abs(dx),Math.abs(dy))||1,out=[];
+  for(let k=0;k<g;k++){const a=[x1+dx*k/g,y1+dy*k/g],b=[x1+dx*(k+1)/g,y1+dy*(k+1)/g];
+    out.push((a[0]<b[0]||(a[0]===b[0]&&a[1]<b[1]))?`${a},${b}`:`${b},${a}`)}return out}
+const canon=s=>[...new Set(s.flatMap(q=>pieces(...q)))].sort().join('|');
+function makeRound3(){
+  const ch=shuffle(EASY).slice(0,3);
+  const dr=shuffle(DRAW.filter(k=>!ch.includes(k))).slice(0,3).sort((a,b)=>DRAW.indexOf(a)-DRAW.indexOf(b));
+  return [...ch.map(k=>({mode:'choice',key:k,pat:PAT[k]})),...dr.map(k=>({mode:'draw',key:k,pat:PAT[k]}))];
+}
+const CS=40;
+function band(it,zoneStyle){
+  const p=it.pat.p, W=3*p;
+  fig.setAttribute('viewBox',`${-0.5*CS} ${-1.1*CS} ${(W+1)*CS} ${4.2*CS}`);
+  fig.innerHTML='';
+  for(let y=-1;y<=3;y++) fig.appendChild(el('line',{x1:0,y1:y*CS,x2:W*CS,y2:y*CS,class:'gl'}));
+  for(let x=0;x<=W;x++) fig.appendChild(el('line',{x1:x*CS,y1:-CS,x2:x*CS,y2:3*CS,class:'gl'}));
+  fig.appendChild(el('rect',{x:2*p*CS-8,y:-8,width:p*CS+16,height:2*CS+16,rx:10,class:'zone'}));
+  if(zoneStyle==='q'){const t=el('text',{x:2.5*p*CS,y:CS,class:'qm'});t.textContent='?';fig.appendChild(t)}
+  for(let k=0;k<2;k++) it.pat.s.forEach(q=>fig.appendChild(el('line',{x1:(q[0]+k*p)*CS,y1:q[1]*CS,x2:(q[2]+k*p)*CS,y2:q[3]*CS,class:'pat'})));
+}
+function optSvg(s,p){
+  let h=`<svg viewBox="${-0.4*CS} ${-0.4*CS} ${(p+0.8)*CS} ${2.8*CS}">`;
+  for(let y=0;y<=2;y++) h+=`<line class="og" x1="0" y1="${y*CS}" x2="${p*CS}" y2="${y*CS}"/>`;
+  for(let x=0;x<=p;x++) h+=`<line class="og" x1="${x*CS}" y1="0" x2="${x*CS}" y2="${2*CS}"/>`;
+  s.forEach(q=>h+=`<line class="ol" x1="${q[0]*CS}" y1="${q[1]*CS}" x2="${q[2]*CS}" y2="${q[3]*CS}"/>`);
+  return h+'</svg>';
+}
+function show3(){
+  const it=S.items[S.i], p=it.pat.p;
+  if(it.mode==='choice'){
+    S.mode='choice'; fig.style.touchAction='';
+    band(it,'q');
+    q.textContent='Co patří na místo otazníku?';
+    const s=it.pat.s, cands=[];
+    if(s.length>2){const drop=RI(0,s.length-1); cands.push(s.filter((_,k)=>k!==drop));}
+    cands.push(s.map(([a,b,c,d])=>[a,2-b,c,2-d]));
+    shuffle(Object.keys(PAT).filter(k=>k!==it.key&&PAT[k].p===p)).slice(0,2).forEach(k=>cands.push(PAT[k].s));
+    const seen=new Set([canon(s)]), wrong=[];
+    shuffle(cands).forEach(c=>{const k=canon(c); if(!seen.has(k)&&wrong.length<2){seen.add(k);wrong.push(c)}});
+    const opts=shuffle([{s,ok:true},...wrong.map(w=>({s:w,ok:false}))]);
+    choices.className='choices three'; choices.innerHTML='';
+    opts.forEach(o=>{const b=document.createElement('button'); b.className='choice opt'; b.setAttribute('aria-label','možnost');
+      b.innerHTML=optSvg(o.s,p); b.addEventListener('click',()=>answer3(o.ok,b)); choices.appendChild(b)});
+  }else{
+    S.mode='draw'; S.sel=null; S.dragFrom=null; fig.style.touchAction='none';
+    band(it,'');
+    S.need=new Set(it.pat.s.flatMap(([a,b,c,d])=>pieces(a+2*p,b,c+2*p,d)));
+    S.drawn=new Set();
+    S.layer=el('g',{}); S.dots=el('g',{}); fig.appendChild(S.layer); fig.appendChild(S.dots);
+    q.textContent='Dokresli další kus obrazce.';
+    choices.className='choices one'; choices.innerHTML='';
+    const hb=document.createElement('button'); hb.className='choice c-state hintb'; hb.innerHTML='💡 <span>Nápověda</span>';
+    hb.addEventListener('click',hint3); choices.appendChild(hb);
+    renderDraw(); progress3();
+  }
+}
+function answer3(ok,btn){
+  unlockAudio();
+  const it=S.items[S.i];
+  if(!S.logged){S.logged=true; hs('task','Dokresli obrazec – výběr',it.pat.n,ok?2:1);}
+  if(ok){
+    good(); btn.classList.add('right'); [...choices.children].forEach(c=>{if(c!==btn)c.classList.add('done')});
+    fig.querySelectorAll('.qm').forEach(t=>t.remove());
+    const p=it.pat.p; it.pat.s.forEach(qq=>fig.appendChild(el('line',{x1:(qq[0]+2*p)*CS,y1:qq[1]*CS,x2:(qq[2]+2*p)*CS,y2:qq[3]*CS,class:'pat'})));
+    fb.className='feedback good'; fb.textContent=pick(PRAISE)+' Obrazec pokračuje.';
+    choices.style.pointerEvents='none';
+    setTimeout(()=>{choices.style.pointerEvents=''; next()},1300);
+  }else{
+    bad(); S.firstTry=false; btn.classList.add('shake','done'); setTimeout(()=>btn.classList.remove('shake'),450);
+    fb.className='feedback hint'; fb.textContent='Podívej se na první kus. Opakuje se.';
+  }
+}
+function renderDraw(){
+  S.layer.innerHTML='';
+  S.drawn.forEach(k=>{const [x1,y1,x2,y2]=k.split(',').map(Number); S.layer.appendChild(el('line',{x1:x1*CS,y1:y1*CS,x2:x2*CS,y2:y2*CS,class:'usr'}))});
+  S.dots.innerHTML='';
+  const p=S.items[S.i].pat.p;
+  for(let x=2*p;x<=3*p;x++) for(let y=0;y<=2;y++){
+    const sel=S.sel&&S.sel[0]===x&&S.sel[1]===y;
+    S.dots.appendChild(el('circle',{cx:x*CS,cy:y*CS,r:sel?12:7,class:'dot'+(sel?' sel':'')}));
+  }
+}
+function progress3(){
+  const it=S.items[S.i], p=it.pat.p;
+  const done=it.pat.s.filter(([a,b,c,d])=>pieces(a+2*p,b,c+2*p,d).every(k=>S.drawn.has(k))).length;
+  fb.className='feedback'; fb.textContent=done?`Čáry: ${done} z ${it.pat.s.length}`:'Ťukni na 2 tečky = čára.';
+}
+function svgPt(e){const pt=fig.createSVGPoint(); pt.x=e.clientX; pt.y=e.clientY; return pt.matrixTransform(fig.getScreenCTM().inverse())}
+function hit(e){
+  const P=svgPt(e), p=S.items[S.i].pat.p, gx=Math.round(P.x/CS), gy=Math.round(P.y/CS);
+  if(Math.hypot(P.x-gx*CS,P.y-gy*CS)>CS*0.5) return null;
+  if(gx<2*p||gx>3*p||gy<0||gy>2) return null;
+  return [gx,gy];
+}
+function seg3(a,b){
+  const ps=pieces(a[0],a[1],b[0],b[1]);
+  if(ps.every(k=>S.need.has(k))){
+    const fresh=ps.filter(k=>!S.drawn.has(k)); ps.forEach(k=>S.drawn.add(k));
+    if(fresh.length) good();
+    renderDraw();
+    if(S.drawn.size===S.need.size){
+      S.mode='done'; const it=S.items[S.i];
+      hs('task','Dokresli obrazec – kreslení',it.pat.n,S.firstTry?2:1);
+      fb.className='feedback good'; fb.textContent=(S.firstTry?'Gól! ':'Hotovo! ')+'Obrazec je dokreslený.';
+      choices.style.pointerEvents='none';
+      setTimeout(()=>{choices.style.pointerEvents=''; next()},1400);
+    } else progress3();
+  }else{
+    bad(); S.firstTry=false;
+    const w=el('line',{x1:a[0]*CS,y1:a[1]*CS,x2:b[0]*CS,y2:b[1]*CS,class:'wrong'}); S.layer.appendChild(w);
+    setTimeout(()=>w.remove(),800);
+    fb.className='feedback hint'; fb.textContent='Tahle čára tam není. Koukni na kus vlevo.';
+  }
+}
+function hint3(){
+  if(S.mode!=='draw') return; unlockAudio(); S.firstTry=false;
+  const k=[...S.need].find(k=>!S.drawn.has(k)); if(!k) return;
+  const [x1,y1,x2,y2]=k.split(',').map(Number);
+  const h=el('line',{x1:x1*CS,y1:y1*CS,x2:x2*CS,y2:y2*CS,class:'hintl'}); S.layer.appendChild(h);
+  setTimeout(()=>h.remove(),2500);
+  fb.className='feedback'; fb.textContent='Zelená čára ukazuje, kde pokračovat.';
+}
+let tmpLine=null;
+const clearTmp=()=>{if(tmpLine){tmpLine.remove();tmpLine=null}};
+fig.addEventListener('pointerdown',e=>{
+  if(S.mode!=='draw') return; const g=hit(e); if(!g) return; e.preventDefault(); unlockAudio();
+  if(S.sel&&(S.sel[0]!==g[0]||S.sel[1]!==g[1])){ seg3(S.sel,g); S.sel=null; S.dragFrom=null; }
+  else if(S.sel){ S.sel=null; S.dragFrom=null; }
+  else { S.sel=g; S.dragFrom=g; }
+  if(S.mode==='draw') renderDraw();
+});
+fig.addEventListener('pointermove',e=>{
+  if(S.mode!=='draw'||!S.dragFrom) return; const P=svgPt(e);
+  if(!tmpLine){tmpLine=el('line',{class:'tmp'}); S.layer.appendChild(tmpLine)}
+  tmpLine.setAttribute('x1',S.dragFrom[0]*CS); tmpLine.setAttribute('y1',S.dragFrom[1]*CS);
+  tmpLine.setAttribute('x2',P.x); tmpLine.setAttribute('y2',P.y);
+});
+fig.addEventListener('pointerup',e=>{
+  clearTmp(); if(S.mode!=='draw'||!S.dragFrom) return;
+  const a=S.dragFrom, g=hit(e); S.dragFrom=null;
+  if(g&&(g[0]!==a[0]||g[1]!==a[1])){ seg3(a,g); S.sel=null; if(S.mode==='draw') renderDraw(); }
+});
+fig.addEventListener('pointercancel',()=>{clearTmp(); S.dragFrom=null});
+
 function makeRound(level){
+  if(level===3) return makeRound3();
   const kinds=['curve_open','curve_closed','broken_open','broken_closed'];
   const extra=[...kinds].sort(()=>Math.random()-.5).slice(0,ROUND-4);
   const list=[...kinds,...extra];
@@ -303,7 +487,10 @@ function renderTop(){
   $('goals').textContent=`Góly: ${S.results.filter(Boolean).length}`;
   $('levelTag').textContent=`${S.level}. třetina`;
 }
-function show(){ S.step=0; S.logged=false; S.firstTry=true; fb.textContent=''; fb.className='feedback'; renderTop(); draw(S.items[S.i]); setChoices(0); }
+function show(){ S.step=0; S.logged=false; S.firstTry=true; fb.textContent=''; fb.className='feedback'; renderTop();
+  if(S.level===3){ show3(); return; }
+  S.mode=null; fig.style.touchAction=''; fig.setAttribute('viewBox','0 0 300 300'); choices.className='choices';
+  draw(S.items[S.i]); setChoices(0); }
 function next(){ S.results[S.i]=S.firstTry; S.i++; if(S.i>=ROUND){ renderTop(); finish(); } else show(); }
 function finish(){
   const n=S.results.filter(Boolean).length; fanfare();
@@ -316,13 +503,13 @@ function finish(){
   else {name='Hráč týmu'; text='Dohrál jsi celou třetinu. To se počítá!';}
   $('badgeName').textContent=name; $('badgeText').textContent=text;
   const nb=$('next');
-  if(S.level===1){ nb.hidden=false; nb.textContent='Pokračovat: 2. třetina'; $('move').textContent='Nejdřív 5 dřepů. Pak 2. třetina.'; }
+  if(S.level<3){ nb.hidden=false; nb.textContent=`Pokračovat: ${S.level+1}. třetina`; $('move').textContent=`Nejdřív 5 dřepů. Pak ${S.level+1}. třetina.`; }
   else { nb.hidden=true; $('move').textContent='Hotovo! 5 dřepů a pak pracovní list.'; }
   $('end').hidden=false;
 }
 function start(level){ unlockAudio(); S.level=level; S.i=0; S.results=[]; S.items=makeRound(level); hs('start',`${level}. třetina`); $('intro').hidden=true; $('end').hidden=true; show(); try{navigator.wakeLock?.request('screen').catch(()=>{})}catch(e){} }
-$('start1').onclick=()=>start(1); $('start2').onclick=()=>start(2);
-$('next').onclick=()=>start(2); $('again').onclick=()=>start(S.level);
+$('start1').onclick=()=>start(1); $('start2').onclick=()=>start(2); $('start3').onclick=()=>start(3);
+$('next').onclick=()=>start(Math.min(3,S.level+1)); $('again').onclick=()=>start(S.level);
 document.addEventListener('gesturestart',e=>e.preventDefault(),{passive:false});
 document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false});
 S.items=makeRound(1); renderTop(); draw(S.items[0]); setChoices(0);
