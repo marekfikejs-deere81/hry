@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-title" content="Hry">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Básničkový trenér</title>
+<meta name="hra:predmet" content="Český jazyk">
+<meta name="hra:popis" content="Nauč se básničku zpaměti – sloka po sloce (text vloží rodič)">
+<meta name="hra:pridano" content="2026.12.07">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<style>
+/* Básničkový trenér: rodič vloží text básničky (uloží se jen v zařízení), Matěj ji trénuje po slokách:
+   poslech se zvýrazněním, poskládej řádky, doplň slovo, mizící slova, jen první písmena, sebehodnocení.
+   Navíc pořadí slok a celá básnička zpaměti s nápovědou. Úroveň slok 0–3 hvězdy, doporučí nejslabší sloku. */
+:root{
+  --paper:#F6F9FC; --grid:#DCE7F2; --ink:#1C2A3A; --muted:#5B6E82; --card:#FFFFFF; --line:#C9D7E6;
+  --red:#D23C3C; --red-soft:#FBE7E7; --blue:#2563B8; --blue-soft:#E3EDFA;
+  --ok:#1F8A4C; --ok-soft:#E3F4E8; --warn:#B45309; --warn-soft:#FDF0DC; --star:#F2B21B; --on-acc:#FFFFFF;
+  --f-display:"Fredoka",ui-rounded,system-ui,sans-serif;
+  --f-body:"Atkinson Hyperlegible",system-ui,-apple-system,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root{
+  --paper:#16202B; --grid:#223142; --ink:#EAF1F8; --muted:#9AAEC2; --card:#1C2836; --line:#2E4157;
+  --red:#FF7A7A; --red-soft:#4A2228; --blue:#6EA8FF; --blue-soft:#1D3150;
+  --ok:#4CD38A; --ok-soft:#173A28; --warn:#FFB454; --warn-soft:#3F2E14; --star:#FFC34D; --on-acc:#0F1B2B; color-scheme:dark}}
+
+*,*::before,*::after{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{height:100dvh;
+  background-color:var(--paper);
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:28px 28px;
+  color:var(--ink); font-family:var(--f-body); font-size:20px;
+  overflow:hidden; overscroll-behavior:none;
+  -webkit-user-select:none; user-select:none; -webkit-touch-callout:none;
+  -webkit-tap-highlight-color:transparent; touch-action:manipulation;
+}
+.app{
+  height:100%; height:100dvh; display:flex; flex-direction:column; gap:12px; max-width:1100px; margin:0 auto;
+  padding-top:max(14px,env(safe-area-inset-top,0px)); padding-bottom:max(14px,env(safe-area-inset-bottom,0px));
+  padding-left:max(16px,env(safe-area-inset-left,0px)); padding-right:max(16px,env(safe-area-inset-right,0px));
+}
+header{display:flex; align-items:center; gap:12px; min-height:52px}
+.back,.tool{min-width:52px;height:52px;border-radius:14px;border:2px solid var(--line);background:var(--card);color:var(--ink);
+  font-size:24px;display:flex;align-items:center;justify-content:center;text-decoration:none;cursor:pointer;padding:0 12px;font-family:var(--f-display);font-weight:600}
+.tool{font-size:18px}
+.tool[aria-pressed="true"]{background:var(--blue-soft);border-color:var(--blue);color:var(--blue)}
+h1{font-family:var(--f-display); font-weight:700; font-size:clamp(22px,3vw,32px); margin:0}
+.chip{font-family:var(--f-display); font-weight:600; font-size:18px; background:var(--red-soft); color:var(--red); padding:6px 14px; border-radius:999px; white-space:nowrap}
+.chip:empty{display:none}
+.right{margin-left:auto; display:flex; align-items:center; gap:14px}
+.dots{display:flex; gap:6px}
+.dot{width:20px;height:20px;border-radius:50%;border:2.5px solid var(--muted)}
+.dot.ok{background:var(--ok);border-color:var(--ok)}
+.dot.miss{background:var(--warn);border-color:var(--warn)}
+.dot.cur{border-color:var(--ink);border-width:4px}
+.prog{display:none; font-family:var(--f-display); font-weight:700; font-size:20px; color:var(--muted); font-variant-numeric:tabular-nums}
+.score{font-family:var(--f-display); font-weight:700; font-size:26px; font-variant-numeric:tabular-nums; display:flex; align-items:center; gap:6px}
+.score.pop{animation:pop .3s}
+@keyframes pop{50%{transform:scale(1.25)}}
+
+.stage{
+  flex:1; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch;
+  background:var(--card); border:3px solid var(--line); border-radius:28px;
+  display:flex; flex-direction:column; align-items:center; justify-content:flex-start; gap:22px;
+  padding:24px; text-align:center;
+}
+.stage>:first-child{margin-top:auto}.stage>:last-child{margin-bottom:auto}
+.big{font-family:var(--f-display); font-weight:700; font-size:clamp(30px,5vw,48px); line-height:1.2; margin:0}
+.small{font-size:clamp(20px,2.6vw,26px); color:var(--muted); line-height:1.5; margin:0; max-width:680px}
+.btn{
+  min-height:76px; min-width:240px; padding:0 36px; border:none; border-radius:22px;
+  background:var(--blue); color:var(--on-acc); font-family:var(--f-display); font-weight:700; font-size:30px; cursor:pointer;
+  box-shadow:0 5px 0 rgba(0,0,0,.18); transition:transform .08s;
+}
+.btn:active{transform:translateY(3px); box-shadow:0 2px 0 rgba(0,0,0,.18)}
+.btn:disabled{opacity:.4}
+.btn.sec{background:var(--card); color:var(--ink); border:3px solid var(--line); box-shadow:none; font-size:22px; min-height:64px; min-width:0; padding:0 22px;
+  display:inline-flex; align-items:center; justify-content:center; text-decoration:none}
+.btn:focus-visible,.opt:focus-visible,.tool:focus-visible,.tcard:focus-visible{outline:4px solid var(--ink); outline-offset:3px}
+.row{display:flex; gap:14px; flex-wrap:wrap; justify-content:center}
+
+/* Úloha */
+.instr{font-family:var(--f-display); font-weight:600; font-size:clamp(24px,3.4vw,34px); margin:0; display:flex; align-items:center; gap:12px; justify-content:center}
+.spk{width:60px;height:60px;border-radius:50%;border:3px solid var(--line);background:var(--card);font-size:28px;cursor:pointer;flex:none;padding:0}
+.spk.talking{border-color:var(--blue);background:var(--blue-soft)}
+.lbl{font-family:var(--f-display); font-weight:600; font-size:20px; color:var(--muted); margin:0}
+.seq{display:flex; gap:10px; flex-wrap:wrap; justify-content:center; align-items:center; max-width:100%}
+.lt{font-family:var(--f-display); font-weight:700; font-size:clamp(40px,6.5vw,64px); line-height:1.1; min-width:1.7em;
+  padding:6px 10px; border-radius:18px; background:var(--paper); border:3px solid var(--line)}
+.lt.gap{border-style:dashed; color:var(--muted)}
+.lt.fill-ok{color:var(--ok); border-style:solid; border-color:var(--ok); background:var(--ok-soft)}
+.arr{font-family:var(--f-display); font-weight:700; font-size:clamp(40px,6vw,56px); color:var(--muted)}
+.opts{display:grid; gap:16px; width:min(100%,900px); grid-template-columns:repeat(var(--n),1fr)}
+.opts.flex{display:flex; flex-wrap:wrap; justify-content:center}
+.opts.flex .opt{min-width:96px}
+.opt{min-height:96px; border-radius:24px; border:4px solid var(--line); background:var(--card); color:var(--ink);
+  font-family:var(--f-display); font-weight:700; font-size:clamp(28px,4vw,40px); cursor:pointer; padding:8px 14px;
+  box-shadow:0 5px 0 var(--line); transition:transform .08s}
+.opt:active{transform:translateY(3px); box-shadow:0 2px 0 var(--line)}
+.opts.lets .opt{font-size:clamp(40px,6vw,60px)}
+.opt.ok{border-color:var(--ok); background:var(--ok-soft); color:var(--ok); box-shadow:0 5px 0 var(--ok)}
+.opt.no{border-color:var(--warn); background:var(--warn-soft); color:var(--warn); box-shadow:none; opacity:.85}
+.opt.dim{opacity:.35}
+.opt.used{opacity:.2; box-shadow:none; pointer-events:none}
+.opt.shake{animation:shake .35s}
+@keyframes shake{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+.emo-s{display:block; font-size:.9em; line-height:1.1}
+.fl{color:var(--red)}
+.slots{display:flex; gap:12px; flex-wrap:wrap; justify-content:center; width:min(100%,900px)}
+.slotb{flex:1 1 0; min-width:90px; min-height:76px; border:3px dashed var(--line); border-radius:18px; display:flex; align-items:center; justify-content:center;
+  font-family:var(--f-display); font-weight:700; font-size:24px; color:var(--muted); padding:4px 10px}
+.slotb.fill{border-style:solid; border-color:var(--ok); background:var(--ok-soft); color:var(--ok); font-size:clamp(28px,4vw,40px)}
+.fb{min-height:64px; display:flex; flex-direction:column; align-items:center; gap:6px}
+.fb-t{font-family:var(--f-display); font-weight:700; font-size:clamp(30px,4.5vw,44px); margin:0}
+.fb-s{font-size:clamp(20px,2.6vw,26px); color:var(--muted); margin:0; line-height:1.4}
+.fb.ok .fb-t{color:var(--ok)} .fb.warn .fb-t{color:var(--warn)} .fb.hint .fb-s{color:var(--warn); font-weight:700}
+
+/* Nápověda: celá abeceda */
+.strip{display:flex; flex-wrap:wrap; gap:2px 6px; justify-content:center; font-family:var(--f-display); font-weight:700; font-size:22px;
+  background:var(--card); border:2px solid var(--line); border-radius:16px; padding:6px 10px}
+.strip[hidden]{display:none}
+.strip span{min-width:24px; text-align:center}
+.strip .sp{color:var(--red)}
+
+/* Úvod, přestávka, konec */
+.thirds{display:grid; grid-template-columns:repeat(4,1fr); gap:12px; width:min(100%,900px)}
+.tcard{display:flex; flex-direction:column; align-items:center; gap:4px; padding:12px 8px; border:3px solid var(--line); border-radius:20px;
+  background:var(--card); color:var(--ink); cursor:pointer; font:inherit}
+.tcard:active{transform:scale(.97)}
+.tcard .ic{font-family:var(--f-display); font-weight:700; font-size:34px; line-height:1.1}
+.tcard b{font-family:var(--f-display); font-size:20px; line-height:1.15}
+.tcard span{font-size:16px; color:var(--muted)}
+.example{display:flex; align-items:center; gap:12px; flex-wrap:wrap; justify-content:center}
+.move-ico{font-size:96px; line-height:1}
+.badges{display:flex; gap:12px; flex-wrap:wrap; justify-content:center}
+.badge{display:flex; flex-direction:column; align-items:center; gap:4px; width:140px; padding:12px 8px;
+  border:3px solid var(--star); border-radius:20px; background:var(--card)}
+.badge b{font-family:var(--f-display); font-size:17px; line-height:1.15}
+.badge .emoji{font-size:40px; line-height:1}
+.board{display:flex; gap:12px; flex-wrap:wrap; justify-content:center}
+.board div{padding:10px 16px; border:3px solid var(--line); border-radius:16px; font-size:18px}
+.board b{font-family:var(--f-display); font-size:26px; display:block}
+@media (max-height:760px){.opt{min-height:80px}.stage{gap:14px}}
+
+/* ===== Mobilní telefon na výšku ===== */
+@media (max-width:640px){
+  .app{gap:8px; padding-top:max(10px,env(safe-area-inset-top,0px)); padding-bottom:max(10px,env(safe-area-inset-bottom,0px));
+    padding-left:max(10px,env(safe-area-inset-left,0px)); padding-right:max(10px,env(safe-area-inset-right,0px))}
+  header{gap:8px; min-height:48px}
+  h1{display:none}
+  .back,.tool{height:48px; min-width:48px; border-radius:12px}
+  .tool{font-size:16px; padding:0 8px}
+  .chip{font-size:16px; padding:5px 10px; min-width:0; overflow:hidden; text-overflow:ellipsis}
+  .right{flex:none; gap:10px}
+  .dots{display:none} .prog{display:block}
+  .score{font-size:22px}
+  .stage{padding:16px 12px; gap:14px; border-radius:22px}
+  .big{font-size:28px} .small{font-size:19px}
+  .btn{min-height:64px; min-width:0; width:100%; max-width:340px; font-size:26px; padding:0 20px}
+  .btn.sec{font-size:20px; min-height:56px}
+  .row{width:100%; gap:10px}
+  .instr{font-size:22px; gap:10px; text-align:left}
+  .spk{width:52px; height:52px; font-size:24px}
+  .seq{gap:6px}
+  .lt{font-size:34px; padding:4px 6px; border-radius:14px; min-width:1.6em}
+  .arr{font-size:36px}
+  .opts{gap:10px}
+  .opt{min-height:72px; font-size:26px; border-radius:18px; border-width:3px; padding:6px 6px}
+  .opts.lets .opt{font-size:38px}
+  .opts.wds{grid-template-columns:1fr 1fr}
+  .opts.flex .opt{min-width:64px; min-height:72px}
+  .slots{gap:8px}
+  .slotb{min-width:64px; min-height:60px; font-size:20px; border-radius:14px; padding:2px 4px}
+  .slotb.fill{font-size:22px}
+  .slots.wds .slotb{flex:1 1 40%}
+  .fb{min-height:0} .fb-t{font-size:28px} .fb-s{font-size:19px}
+  .fb .btn.sec{width:auto; min-width:160px}
+  .strip{font-size:17px; gap:0 4px; padding:4px 6px} .strip span{min-width:18px}
+  .thirds{grid-template-columns:1fr 1fr; gap:8px}
+  .tcard{padding:8px 4px; border-radius:16px} .tcard .ic{font-size:28px} .tcard b{font-size:17px} .tcard span{font-size:14px}
+  .move-ico{font-size:72px}
+  .badges{gap:8px} .badge{width:96px; padding:8px 4px; border-radius:16px} .badge b{font-size:14px} .badge .emoji{font-size:30px}
+  .board{gap:6px} .board div{padding:6px 8px; font-size:14px} .board b{font-size:20px}
+}
+@media (max-width:640px) and (max-height:700px){
+  .stage{gap:10px; padding:12px 10px}
+  .lt{font-size:30px}
+  .opt{min-height:60px; font-size:23px}
+  .opts.lets .opt{font-size:32px}
+  .slotb{min-height:52px}
+  .fb-t{font-size:24px} .fb-s{font-size:17px}
+  .big{font-size:25px}
+  .badge{width:88px} .badge .emoji{font-size:26px}
+}
+/* ===== Mobilní telefon na šířku ===== */
+@media (max-height:500px) and (min-width:641px){
+  .app{gap:6px; padding-top:max(6px,env(safe-area-inset-top,0px)); padding-bottom:max(6px,env(safe-area-inset-bottom,0px))}
+  header{min-height:44px} h1{font-size:22px}
+  .back,.tool{height:44px; min-width:44px}
+  .dot{width:16px;height:16px}
+  .stage{padding:10px 16px; gap:10px; border-radius:20px}
+  .big{font-size:26px} .small{font-size:18px; line-height:1.35}
+  .instr{font-size:22px} .spk{width:46px;height:46px;font-size:22px}
+  .lt{font-size:34px; padding:2px 10px; border-radius:14px}
+  .arr{font-size:34px}
+  .opt{min-height:58px; font-size:26px; border-radius:16px}
+  .opts.lets .opt{font-size:34px}
+  .slotb{min-height:52px; font-size:20px} .slotb.fill{font-size:24px}
+  .fb{min-height:0} .fb-t{font-size:24px} .fb-s{font-size:17px}
+  .btn{min-height:56px; font-size:24px} .btn.sec{min-height:48px; font-size:19px}
+  .strip{font-size:16px; padding:2px 8px}
+  .move-ico{font-size:56px}
+  .tcard{padding:6px} .tcard .ic{font-size:26px}
+  .badge{width:110px; padding:6px} .badge .emoji{font-size:28px}
+}
+
+/* Básničkový trenér */
+.plist{display:flex; flex-direction:column; gap:12px; width:min(100%,640px)}
+.pcard2{display:flex; flex-direction:column; align-items:flex-start; gap:4px; padding:16px 20px; border:3px solid var(--blue); border-radius:20px;
+  background:var(--card); color:var(--ink); font:inherit; cursor:pointer; text-align:left}
+.pcard2 b{font-family:var(--f-display); font-size:28px}
+.pcard2 span{color:var(--muted); font-size:18px}
+.ta{width:min(100%,640px); min-height:220px; flex:none; font-family:var(--f-body); font-size:18px; line-height:1.5; padding:12px 14px;
+  border:3px solid var(--line); border-radius:16px; background:var(--paper); color:var(--ink); -webkit-user-select:text; user-select:text; resize:vertical}
+.danger{color:var(--warn)!important; border-color:var(--warn)!important}
+.sgrid{display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:12px; width:min(100%,900px)}
+.scard{display:flex; flex-direction:column; align-items:center; gap:4px; padding:12px 10px; border:3px solid var(--line); border-radius:20px;
+  background:var(--card); color:var(--ink); font:inherit; cursor:pointer; position:relative}
+.scard:active,.pcard2:active{transform:scale(.97)}
+.scard.rec{border-color:var(--blue); background:var(--blue-soft)}
+.scard b{font-family:var(--f-display); font-size:22px}
+.stars{color:var(--star); font-size:24px; letter-spacing:2px}
+.first{font-size:15px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%}
+.scard small{font-family:var(--f-display); font-weight:700; font-size:14px; color:var(--blue)}
+.linkbtn{background:none; border:none; color:var(--muted); font:inherit; font-size:16px; text-decoration:underline; cursor:pointer; padding:8px}
+.verse{display:flex; flex-direction:column; gap:6px; align-items:stretch; width:min(100%,720px); text-align:left;
+  background:var(--paper); border:3px solid var(--line); border-radius:22px; padding:14px 20px}
+.vl{margin:0; font-family:var(--f-body); font-weight:700; font-size:clamp(24px,3.4vw,34px); line-height:1.5; padding:2px 8px; border-radius:10px}
+.vl.on{background:var(--blue-soft); color:var(--blue)}
+.vl.ph{color:var(--muted); border:2px dashed var(--line); min-height:1.6em}
+.vl.done{color:var(--ok); background:var(--ok-soft)}
+.lopts{display:flex; flex-direction:column; gap:10px; width:min(100%,720px)}
+.opt.lopt{min-height:64px; font-family:var(--f-body); font-size:clamp(20px,2.8vw,28px); text-align:left; padding:10px 16px}
+.opt.lopt.placed{pointer-events:none}
+.num{font-family:var(--f-display); color:var(--ok); margin-right:8px}
+.blank{display:inline-block; min-height:1.25em; vertical-align:middle; margin:2px .12em; border:2px dashed var(--muted); background:var(--card);
+  border-radius:8px; color:var(--muted); font:inherit; padding:0 4px; cursor:pointer; line-height:1.15}
+.blank.shown{border-color:var(--ok); border-style:solid; color:var(--ok); background:var(--ok-soft)}
+.vline{display:block; width:100%; text-align:left; font-family:var(--f-body); font-weight:700; font-size:clamp(24px,3.4vw,34px); line-height:1.5;
+  padding:4px 10px; border:2px solid transparent; border-radius:12px; background:none; color:var(--ink); cursor:pointer; min-height:1.8em}
+.vline b{color:var(--red)}
+.vline.hid{border:2px dashed var(--line)}
+.vline.shown{color:var(--ok); background:var(--ok-soft)}
+.dots2{color:var(--muted); font-weight:400}
+.cue{font-size:clamp(22px,3vw,28px); margin:0}
+.btn.rate{min-width:220px}
+@media (max-width:640px){
+  .verse{padding:10px 10px; border-radius:16px}
+  .vl,.vline{font-size:21px; padding:2px 4px}
+  .opt.lopt{font-size:19px; min-height:56px; padding:8px 10px}
+  .sgrid{grid-template-columns:1fr 1fr; gap:8px}
+  .scard b{font-size:18px} .stars{font-size:20px} .first{font-size:13px}
+  .btn.rate{min-width:0}
+  .ta{min-height:180px; font-size:16px}
+  .pcard2 b{font-size:22px}
+}
+@media (max-height:500px) and (min-width:641px){
+  .vl,.vline{font-size:21px; line-height:1.35}
+  .verse{padding:8px 14px; gap:2px}
+  .opt.lopt{min-height:48px; font-size:19px; padding:6px 12px}
+  .lopts{gap:6px}
+  .stage>.row .btn{min-height:50px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <button class="back" id="backBtn" aria-label="Zpět">←</button>
+    <h1>Básničkový trenér</h1>
+    <span class="chip" id="chip"></span>
+    <div class="right">
+      <span class="prog" id="prog" style="display:block"></span>
+      <div class="score" id="score" aria-label="Hvězdy">⭐ <span id="scoreN">0</span></div>
+    </div>
+  </header>
+  <main class="stage" id="stage" aria-live="polite"></main>
+</div>
+
+<script src="stats.js"></script>
+<script>
+'use strict';
+const hs=(f,...a)=>{try{if(window.HS)window.HS[f](...a)}catch(e){}};
+/* Text básniček se do souboru nevkládá: rodič ho jednou vloží na iPadu, uloží se jen v zařízení (localStorage). */
+const KEY='bt-basnicky-v1';
+const MOVES=[['🏋️','Udělej 5 dřepů.'],['🦩','Stůj na jedné noze a napočítej do 10.'],['🏃','Běhej na místě a napočítej do 15.'],['🙌','Natáhni se nahoru a pak se dotkni země. 5×.']];
+const CHEER=['Výborně!','Paráda!','Přesně tak!','Skvěle!','Super!'];
+
+/* ================= Pomocné ================= */
+const rnd=n=>Math.floor(Math.random()*n);
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
+const $=id=>document.getElementById(id);
+const stage=$('stage');
+let P=store.get(KEY,[]);
+const saveP=()=>store.set(KEY,P);
+let score=0;
+function addStar(){score++;$('scoreN').textContent=score;const sc=$('score');sc.classList.remove('pop');void sc.offsetWidth;sc.classList.add('pop')}
+function setHead(chip,prog){$('chip').textContent=chip||'';$('prog').textContent=prog||''}
+let back=null;
+$('backBtn').onclick=()=>{try{speechSynthesis.cancel()}catch(e){} if(back)back();else location.href='index.html'};
+
+/* ================= Text básně ================= */
+function parse(raw){
+  const lines=String(raw).replace(/\r/g,'').split('\n').map(s=>s.replace(/\s+/g,' ').trim());
+  const blocks=[];let cur=[];
+  lines.forEach(l=>{if(!l){if(cur.length){blocks.push(cur);cur=[]}}else cur.push(l)});
+  if(cur.length)blocks.push(cur);
+  let title='',st=[];
+  if(blocks.length>1){
+    if(blocks[0].length===1){title=blocks[0][0];blocks.shift()}
+    else if(blocks[0].length%4===1&&blocks[1]&&blocks[1].length%4===0){title=blocks[0][0];blocks[0]=blocks[0].slice(1)}
+    st=blocks;
+  }else{
+    let ls=blocks[0]||[];
+    if(ls.length>4&&ls.length%4===1){title=ls[0];ls=ls.slice(1)}
+    for(let i=0;i<ls.length;i+=4)st.push(ls.slice(i,i+4));
+  }
+  return {title:title||'Básnička',stanzas:st.filter(s=>s.length)};
+}
+const L=/[\p{L}\d]/u;
+function tok(line){ // [{pre,core,post}] – slova bez písmen (pomlčky) mají jen pre
+  return line.split(' ').filter(Boolean).map(t=>{
+    const m=t.match(/^([^\p{L}\d]*)(.*?)([^\p{L}\d]*)$/u);
+    return m&&m[2]?{pre:m[1],core:m[2],post:m[3]}:{pre:t,core:'',post:''};
+  });
+}
+const lastWord=line=>{const t=tok(line).filter(x=>x.core);return t.length?t[t.length-1].core:''};
+const norm=s=>s.toLowerCase();
+
+/* ================= Předčítání ================= */
+const canSpeak='speechSynthesis' in window;
+let voice=null;
+function pickVoice(){if(!canSpeak)return;const v=speechSynthesis.getVoices();voice=v.find(x=>/^cs/i.test(x.lang)&&/Zuzana/i.test(x.name))||v.find(x=>/^cs/i.test(x.lang))||null}
+if(canSpeak){pickVoice();speechSynthesis.onvoiceschanged=pickVoice}
+function sayLines(lines,onLine,onEnd,rate){
+  if(!canSpeak){onEnd&&onEnd();return}
+  if(!voice)pickVoice(); speechSynthesis.cancel();
+  lines.forEach((t,k)=>{
+    const u=new SpeechSynthesisUtterance(t.replace(/[–—-]/g,' ')); u.lang='cs-CZ'; if(voice)u.voice=voice; u.rate=rate||.8;
+    u.onstart=()=>onLine&&onLine(k);
+    if(k===lines.length-1)u.onend=u.onerror=()=>onEnd&&onEnd();
+    speechSynthesis.speak(u);
+  });
+}
+const spkBtn=()=>canSpeak?'<button class="spk" id="spk" aria-label="Přečti mi pokyn">🔊</button>':'';
+function bindSpk(text){const b=$('spk');if(b)b.onclick=()=>{b.classList.add('talking');sayLines([text],null,()=>b.classList.remove('talking'),.9)}}
+
+/* ================= Úroveň slok ================= */
+function lvl(p,i){return (p.lv&&p.lv[i])||0}
+function setLv(p,i,v){p.lv=p.lv||[];p.lv[i]=Math.max(0,Math.min(3,v));saveP()}
+const stars=n=>'★'.repeat(n)+'☆'.repeat(3-n);
+function recommend(p){let best=0;p.stanzas.forEach((_,i)=>{if(lvl(p,i)<lvl(p,best))best=i});return best}
+
+/* ================= Domů ================= */
+function home(){
+  back=null; setHead('',''); try{speechSynthesis.cancel()}catch(e){}
+  if(!P.length){
+    stage.innerHTML=`
+      <p class="big">Básničkový trenér 📜</p>
+      <p class="small">Tady se naučíš básničku zpaměti.<br>Nejdřív ji sem musí vložit rodič.</p>
+      <button class="btn" id="add">Vložit básničku</button>`;
+    $('add').onclick=()=>editor(null); return;
+  }
+  stage.innerHTML=`
+    <p class="big">Kterou básničku?</p>
+    <div class="plist">${P.map((p,k)=>{const n=p.stanzas.length,s=p.stanzas.reduce((a,_,i)=>a+lvl(p,i),0);
+      return `<button class="pcard2" data-k="${k}"><b>${esc(p.title)}</b><span>${n} ${n===1?'sloka':n<5?'sloky':'slok'} · ${Math.round(s/(3*n)*100)} % umím</span></button>`}).join('')}</div>
+    <button class="btn sec" id="add">＋ Vložit další básničku</button>`;
+  stage.querySelectorAll('.pcard2').forEach(b=>b.onclick=()=>poem(+b.dataset.k));
+  $('add').onclick=()=>editor(null);
+}
+
+/* ================= Vložení / úprava ================= */
+function editor(k){
+  back=k==null?home:()=>poem(k); setHead('Pro rodiče','');
+  const p=k==null?null:P[k];
+  const raw=p?(p.title+'\n\n'+p.stanzas.map(s=>s.join('\n')).join('\n\n')):'';
+  stage.innerHTML=`
+    <p class="big" style="font-size:clamp(24px,3.4vw,34px)">${p?'Upravit básničku':'Vložit básničku'}</p>
+    <p class="small" style="font-size:18px">Zkopíruj text básničky a vlož ho sem. První řádek = nadpis.<br>Sloky odděl prázdným řádkem – nebo je nech za sebou, rozdělím je po 4 řádcích.</p>
+    <div class="row">${navigator.clipboard&&navigator.clipboard.readText?'<button class="btn sec" id="paste">📋 Vložit ze schránky</button>':''}</div>
+    <textarea id="ta" class="ta" placeholder="Nadpis&#10;1. řádek&#10;2. řádek…" autocapitalize="sentences" spellcheck="false">${esc(raw)}</textarea>
+    <p class="small" id="pv" style="font-size:18px"></p>
+    <div class="row">
+      <button class="btn" id="save" disabled>Uložit</button>
+      ${p?'<button class="btn sec danger" id="del">Smazat básničku</button>':''}
+    </div>`;
+  const ta=$('ta');
+  const upd=()=>{const r=parse(ta.value);const n=r.stanzas.length;
+    $('pv').innerHTML=n?`Nadpis: <b>${esc(r.title)}</b> · ${n} ${n===1?'sloka':n<5?'sloky':'slok'} (${r.stanzas.map(s=>s.length).join(', ')} řádků)`:'';
+    $('save').disabled=!n};
+  ta.oninput=upd; upd();
+  if($('paste'))$('paste').onclick=async()=>{try{const t=await navigator.clipboard.readText();if(t){ta.value=t;upd()}}catch(e){ta.focus()}};
+  $('save').onclick=()=>{
+    const r=parse(ta.value);
+    if(p){const same=p.stanzas.length===r.stanzas.length;Object.assign(p,r);if(!same)p.lv=[]}
+    else P.push({id:Date.now().toString(36),...r,lv:[]});
+    saveP(); poem(p?k:P.length-1);
+  };
+  if($('del')){let armed=false;$('del').onclick=e=>{
+    if(!armed){armed=true;e.currentTarget.textContent='Opravdu smazat? Ťukni znovu';return}
+    P.splice(k,1);saveP();home()}}
+}
+
+/* ================= Básnička ================= */
+function poem(k){
+  const p=P[k]; back=home; setHead(p.title,''); try{speechSynthesis.cancel()}catch(e){}
+  const rec=recommend(p);
+  stage.innerHTML=`
+    <p class="big" style="font-size:clamp(26px,4vw,40px)">${esc(p.title)}</p>
+    <div class="sgrid">${p.stanzas.map((s,i)=>`<button class="scard ${i===rec?'rec':''}" data-i="${i}">
+      <b>${i+1}. sloka</b><span class="stars">${stars(lvl(p,i))}</span><span class="first">${esc(s[0])}</span>${i===rec?'<small>Teď tuhle</small>':''}</button>`).join('')}</div>
+    <div class="row">
+      ${p.stanzas.length>1?'<button class="btn sec" id="ord">🔀 Pořadí slok</button>':''}
+      <button class="btn" id="whole">🎤 Celá zpaměti</button>
+    </div>
+    <button class="linkbtn" id="edit">Upravit nebo smazat (pro rodiče)</button>`;
+  stage.querySelectorAll('.scard').forEach(b=>b.onclick=()=>train(k,+b.dataset.i));
+  if($('ord'))$('ord').onclick=()=>orderStanzas(k);
+  $('whole').onclick=()=>whole(k,0,[]);
+  $('edit').onclick=()=>editor(k);
+}
+
+/* ================= Trénink jedné sloky ================= */
+const STEPS=['listen','order','fill','fade1','fade2','letters','rate'];
+function train(k,i){
+  const p=P[k], s=p.stanzas[i];
+  const steps=STEPS.filter(x=>!(x==='order'&&s.length<2));
+  const T={k,i,p,s,steps,n:0,good:0,tot:0};
+  hs('start',`${p.title} – ${i+1}. sloka`);
+  back=()=>poem(k);
+  step(T);
+}
+function step(T){
+  if(T.n>=T.steps.length){trainEnd(T);return}
+  setHead(`${T.i+1}. sloka`,`${T.n+1}/${T.steps.length}`);
+  const f={listen,order:orderLines,fill,fade1:t=>fade(t,.35),fade2:t=>fade(t,.7),letters,rate}[T.steps[T.n]];
+  f(T);
+}
+const nextStep=T=>{T.n++;step(T)};
+const rec=(T,skill,item,r)=>{T.tot++;if(r===2||r===true)T.good++;hs('task',skill,`${T.p.title} · ${T.i+1}. sloka${item?' · '+item:''}`,r)};
+const linesHtml=(lines,cls='')=>`<div class="verse ${cls}">${lines.map((l,j)=>`<p class="vl" id="vl${j}">${l}</p>`).join('')}</div>`;
+
+function listen(T){
+  stage.innerHTML=`
+    <p class="instr">${spkBtn()}Poslouchej a čti se mnou</p>
+    ${linesHtml(T.s.map(esc))}
+    <div class="row"><button class="btn sec" id="play">🔊 Přečti mi to</button><button class="btn" id="go">Dál ➜</button></div>`;
+  bindSpk('Poslouchej a čti se mnou. Pak to zkus říct sám.');
+  const hl=j=>stage.querySelectorAll('.vl').forEach((e,x)=>e.classList.toggle('on',x===j));
+  $('play').onclick=()=>sayLines(T.s,hl,()=>hl(-1));
+  $('go').onclick=()=>{try{speechSynthesis.cancel()}catch(e){};nextStep(T)};
+}
+
+function orderLines(T){
+  const items=shuffle(T.s.map((l,j)=>({j,l})));
+  let pos=0,mist=0;
+  stage.innerHTML=`
+    <p class="instr">${spkBtn()}Poskládej řádky popořadě</p>
+    <div class="verse slots2">${T.s.map((_,j)=>`<p class="vl ph" id="o${j}">${j+1}.</p>`).join('')}</div>
+    <div class="lopts">${items.map(o=>`<button class="opt lopt" data-j="${o.j}">${esc(o.l)}</button>`).join('')}</div>
+    <div class="fb" id="fb"></div>`;
+  bindSpk('Poskládej řádky sloky popořadě. Ťukni na první řádek.');
+  stage.querySelectorAll('.lopt').forEach(b=>b.onclick=()=>{
+    if(b.classList.contains('used')||pos>=T.s.length)return;
+    const fb=$('fb');
+    if(+b.dataset.j===pos){
+      const o=$('o'+pos);o.textContent=T.s[pos];o.classList.remove('ph');o.classList.add('done');
+      b.classList.add('used');pos++;fb.className='fb';fb.innerHTML='';
+      if(pos===T.s.length){
+        rec(T,'Básnička – poskládej řádky','',mist?1:2); if(!mist)addStar();
+        fb.className='fb ok';fb.innerHTML=`<p class="fb-t">${mist?'Poskládáno! 👍':CHEER[rnd(CHEER.length)]+' ⭐'}</p><button class="btn" id="go">Dál ➜</button>`;
+        $('go').onclick=()=>nextStep(T);
+      }
+    }else{mist++;b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake');
+      fb.className='fb hint';fb.innerHTML=`<p class="fb-s">Ještě ne. Jak to pokračuje?</p>`}
+  });
+}
+
+function fill(T){
+  const cand=T.s.map((l,j)=>j).filter(j=>lastWord(T.s[j]));
+  const pick=shuffle(cand).slice(0,Math.min(2,cand.length));
+  if(!pick.length){nextStep(T);return}
+  const pool=[...new Set(T.p.stanzas.flat().map(lastWord).filter(Boolean))];
+  let q=0;
+  const one=()=>{
+    const j=pick[q], ans=lastWord(T.s[j]);
+    const dis=shuffle(pool.filter(w=>norm(w)!==norm(ans))).slice(0,2);
+    const opts=shuffle([ans,...dis]);
+    const shown=T.s.map((l,x)=>{if(x!==j)return esc(l);const t=tok(l);let li=-1;t.forEach((w,y)=>{if(w.core)li=y});
+      return t.map((w,y)=>y===li?`${esc(w.pre)}<span class="blank" id="bl" style="min-width:${Math.max(3,w.core.length)*.6}em">?</span>${esc(w.post)}`:esc(w.pre+w.core+w.post)).join(' ')});
+    stage.innerHTML=`
+      <p class="instr">${spkBtn()}Které slovo chybí na konci řádku?</p>
+      ${linesHtml(shown)}
+      <div class="opts" style="--n:${opts.length}">${opts.map(o=>`<button class="opt" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div>
+      <div class="fb" id="fb"></div>`;
+    bindSpk('Které slovo chybí na konci řádku? Řekni si řádek nahlas.');
+    let done=false;
+    stage.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{
+      if(done)return;done=true;const ok=b.dataset.v===ans;
+      stage.querySelectorAll('.opt').forEach(x=>{if(x.dataset.v===ans)x.classList.add('ok');else if(x!==b)x.classList.add('dim')});
+      if(!ok)b.classList.add('no');
+      const bl=$('bl');bl.textContent=ans;bl.classList.add('shown');
+      rec(T,'Básnička – doplň slovo',`${j+1}. řádek`+(ok?'':` (vybral: ${b.dataset.v})`),ok);
+      const fb=$('fb');
+      const go=()=>{q++;if(q<pick.length)one();else nextStep(T)};
+      if(ok){addStar();fb.className='fb ok';fb.innerHTML=`<p class="fb-t">${CHEER[rnd(CHEER.length)]} ⭐</p>`;setTimeout(go,1300)}
+      else{fb.className='fb warn';fb.innerHTML=`<p class="fb-t">Skoro! Správně je „${esc(ans)}“.</p><button class="btn sec" id="nx">Dál ➜</button>`;$('nx').onclick=go}
+    });
+  };
+  one();
+}
+
+function fade(T,ratio){
+  const words=[];T.s.forEach((l,j)=>tok(l).forEach((w,y)=>{if(w.core)words.push(j+':'+y)}));
+  const hide=new Set(shuffle(words).slice(0,Math.max(1,Math.round(words.length*ratio))));
+  let reveals=0;
+  const shown=T.s.map((l,j)=>tok(l).map((w,y)=>hide.has(j+':'+y)
+    ?`${esc(w.pre)}<button class="blank tap" data-w="${esc(w.core)}" style="min-width:${Math.max(2,w.core.length)*.55}em" aria-label="Ukázat slovo">&nbsp;</button>${esc(w.post)}`
+    :esc(w.pre+w.core+w.post)).join(' '));
+  stage.innerHTML=`
+    <p class="instr">${spkBtn()}Řekni sloku nahlas${ratio>.5?' – už toho moc chybí!':''}</p>
+    ${linesHtml(shown)}
+    <p class="small" style="font-size:18px">Nevíš slovo? Ťukni na prázdné místo.</p>
+    <button class="btn" id="go">Řekl jsem to ✓</button>`;
+  bindSpk('Řekni celou sloku nahlas. Když nevíš slovo, ťukni na prázdné místo.');
+  stage.querySelectorAll('.blank.tap').forEach(b=>b.onclick=()=>{if(b.classList.contains('shown'))return;b.textContent=b.dataset.w;b.classList.add('shown');reveals++});
+  $('go').onclick=()=>{
+    const r=reveals===0?2:reveals<=2?1:0;
+    rec(T,'Básnička – mizící slova',`${Math.round(ratio*100)} % skryto, nápověd ${reveals}`,r);
+    if(r===2)addStar();
+    nextStep(T);
+  };
+}
+
+function letters(T){
+  const shown=T.s.map((l,j)=>`<button class="vline" data-j="${j}">${tok(l).map(w=>w.core?`${esc(w.pre)}<b>${esc(w.core[0])}</b><span class="dots2">…</span>${esc(w.post)}`:esc(w.pre)).join(' ')}</button>`);
+  let reveals=0;
+  stage.innerHTML=`
+    <p class="instr">${spkBtn()}Jen první písmena. Řekni sloku!</p>
+    <div class="verse">${shown.join('')}</div>
+    <p class="small" style="font-size:18px">Nevíš řádek? Ťukni na něj.</p>
+    <button class="btn" id="go">Řekl jsem to ✓</button>`;
+  bindSpk('Vidíš jen první písmena slov. Řekni celou sloku nahlas. Když nevíš řádek, ťukni na něj.');
+  stage.querySelectorAll('.vline').forEach(b=>b.onclick=()=>{if(b.classList.contains('shown'))return;b.textContent=T.s[+b.dataset.j];b.classList.add('shown');reveals++});
+  $('go').onclick=()=>{rec(T,'Básnička – první písmena',`nápověd ${reveals}`,reveals===0?2:reveals===1?1:0);if(!reveals)addStar();nextStep(T)};
+}
+
+function rate(T){
+  stage.innerHTML=`
+    <p class="big">Jak ti jde ${T.i+1}. sloka?</p>
+    <div class="row">
+      <button class="btn rate" id="yes">👍 Umím ji</button>
+      <button class="btn sec rate" id="no">🤏 Ještě trochu</button>
+    </div>`;
+  $('yes').onclick=()=>{setLv(T.p,T.i,Math.max(lvl(T.p,T.i),1)+(lvl(T.p,T.i)>=1?1:0));nextStep(T)};
+  $('no').onclick=()=>{setLv(T.p,T.i,Math.max(lvl(T.p,T.i),0));nextStep(T)};
+}
+
+function trainEnd(T){
+  hs('end',T.good,T.tot);
+  setHead(`${T.i+1}. sloka`,'');
+  const mv=MOVES[rnd(MOVES.length)];
+  stage.innerHTML=`
+    <p class="big">${T.i+1}. sloka hotová! 🎉</p>
+    <p class="small">Teď se protáhni:</p>
+    <div class="move-ico">${mv[0]}</div>
+    <p class="big" style="font-size:clamp(24px,3.6vw,36px)">${mv[1]}</p>
+    <div class="row">
+      <button class="btn" id="go" disabled>Hotovo ✓</button>
+      <button class="btn sec" id="again">Znovu tuhle sloku</button>
+    </div>`;
+  setTimeout(()=>{const b=$('go');if(b)b.disabled=false},5000);
+  $('go').onclick=()=>poem(T.k);
+  $('again').onclick=()=>train(T.k,T.i);
+}
+
+/* ================= Pořadí slok ================= */
+function orderStanzas(k){
+  const p=P[k]; back=()=>poem(k); setHead('Pořadí slok','');
+  hs('start',`${p.title} – pořadí slok`);
+  const items=shuffle(p.stanzas.map((s,i)=>({i,l:s[0]})));
+  let pos=0,mist=0;
+  stage.innerHTML=`
+    <p class="instr">${spkBtn()}Jak jdou sloky za sebou? Ťukej popořadě.</p>
+    <div class="lopts">${items.map(o=>`<button class="opt lopt" data-i="${o.i}"><span class="num" id="n${o.i}"></span>${esc(o.l)} …</button>`).join('')}</div>
+    <div class="fb" id="fb"></div>`;
+  bindSpk('Tady jsou začátky slok. Ťukni na ně popořadě, jak jdou za sebou.');
+  stage.querySelectorAll('.lopt').forEach(b=>b.onclick=()=>{
+    if(b.classList.contains('placed')||pos>=p.stanzas.length)return;
+    const fb=$('fb');
+    if(+b.dataset.i===pos){
+      b.classList.add('placed','ok');$('n'+pos).textContent=(pos+1)+'.';pos++;fb.className='fb';fb.innerHTML='';
+      if(pos===p.stanzas.length){
+        hs('task','Básnička – pořadí slok',`${p.title}`+(mist?` (${mist}× vedle)`:''),mist?1:2);hs('end',mist?0:1,1);
+        if(!mist)addStar();
+        fb.className='fb ok';fb.innerHTML=`<p class="fb-t">${mist?'Seřazeno! 👍':'Bez chyby! ⭐'}</p><button class="btn" id="go">Hotovo</button>`;
+        $('go').onclick=()=>poem(k);
+      }
+    }else{mist++;b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake');
+      fb.className='fb hint';fb.innerHTML='<p class="fb-s">Ještě ne. Která sloka je teď na řadě?</p>'}
+  });
+}
+
+/* ================= Celá zpaměti ================= */
+function whole(k,i,res){
+  const p=P[k]; back=()=>poem(k);
+  if(i===0)hs('start',`${p.title} – celá zpaměti`);
+  if(i>=p.stanzas.length){wholeEnd(k,res);return}
+  if(i>0&&i===Math.ceil(p.stanzas.length/2)&&p.stanzas.length>3&&!res.brk){
+    res.brk=true; const mv=MOVES[rnd(MOVES.length)];
+    setHead('Zpaměti','');
+    stage.innerHTML=`<p class="big">Půlka hotová! 💪</p><div class="move-ico">${mv[0]}</div>
+      <p class="big" style="font-size:clamp(24px,3.6vw,36px)">${mv[1]}</p><button class="btn" id="go" disabled>Pokračovat</button>`;
+    setTimeout(()=>{const b=$('go');if(b)b.disabled=false},4000);
+    $('go').onclick=()=>whole(k,i,res); return;
+  }
+  setHead('Zpaměti',`${i+1}/${p.stanzas.length}`);
+  const s=p.stanzas[i], first=tok(s[0]).find(w=>w.core);
+  let hint=0;
+  stage.innerHTML=`
+    <p class="instr">${spkBtn()}${i+1}. sloka – řekni ji zpaměti</p>
+    <p class="cue">Začíná: <b>${esc(first?first.core:'')}</b> …</p>
+    <div class="verse">${s.map((l,j)=>`<button class="vline hid" data-j="${j}">&nbsp;</button>`).join('')}</div>
+    <div class="row">
+      <button class="btn sec" id="hint">💡 Napověz</button>
+    </div>
+    <div class="row">
+      <button class="btn rate" id="yes">👍 Řekl jsem ji</button>
+      <button class="btn sec rate" id="no">🤏 Zasekl jsem se</button>
+    </div>`;
+  bindSpk(`Řekni zpaměti ${i+1}. sloku. Když nevíš, ťukni na Napověz.`);
+  const showLetters=b=>{const j=+b.dataset.j;b.innerHTML=tok(s[j]).map(w=>w.core?`${esc(w.pre)}<b>${esc(w.core[0])}</b><span class="dots2">…</span>${esc(w.post)}`:esc(w.pre)).join(' ');b.classList.remove('hid');b.classList.add('half')};
+  const showFull=b=>{b.textContent=s[+b.dataset.j];b.classList.remove('hid','half');b.classList.add('shown')};
+  stage.querySelectorAll('.vline').forEach(b=>b.onclick=()=>{hint++;b.classList.contains('hid')?showLetters(b):showFull(b)});
+  $('hint').onclick=()=>{hint++;const all=[...stage.querySelectorAll('.vline')];
+    if(all.some(b=>b.classList.contains('hid')))all.forEach(b=>{if(b.classList.contains('hid'))showLetters(b)});else all.forEach(showFull)};
+  const done=ok=>{
+    hs('task','Básnička zpaměti',`${p.title} · ${i+1}. sloka`+(hint?` · nápověd ${hint}`:''),ok?(hint?1:2):0);
+    if(ok&&!hint){addStar();setLv(p,i,lvl(p,i)+1)} else if(!ok)setLv(p,i,lvl(p,i)-1);
+    res.push(ok&&!hint?2:ok?1:0); whole(k,i+1,res);
+  };
+  $('yes').onclick=()=>done(true);
+  $('no').onclick=()=>done(false);
+}
+function wholeEnd(k,res){
+  const p=P[k], clean=res.filter(r=>r===2).length;
+  hs('end',clean,p.stanzas.length);
+  setHead('Zpaměti','');
+  const weak=res.map((r,i)=>r<2?i:-1).filter(i=>i>=0);
+  stage.innerHTML=`
+    <p class="big">Celá básnička! 🎉</p>
+    <p class="big" style="font-size:clamp(24px,3.6vw,36px)">Bez nápovědy: ${clean} z ${p.stanzas.length} slok</p>
+    <div class="board">${res.map((r,i)=>`<div><b>${r===2?'👍':r===1?'💡':'🤏'}</b>${i+1}. sloka</div>`).join('')}</div>
+    ${weak.length?`<p class="small">Potrénuj ${weak.map(i=>i+1).join('. a ')}. sloku.</p>`:'<p class="small">Umíš ji celou! Přednes ji mámě nebo tátovi. 🌟</p>'}
+    <div class="row">
+      ${weak.length?`<button class="btn" id="tr">Trénovat ${weak[0]+1}. sloku</button>`:''}
+      <button class="btn ${weak.length?'sec':''}" id="back">Zpět na básničku</button>
+    </div>`;
+  if($('tr'))$('tr').onclick=()=>train(k,weak[0]);
+  $('back').onclick=()=>poem(k);
+}
+
+/* start: s jedinou básničkou rovnou do ní */
+if(P.length===1)poem(0);else home();
+</script>
+</body>
+</html>
